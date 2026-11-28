@@ -925,7 +925,7 @@ class MainActivity : AppCompatActivity() {
         tv.measure(android.view.View.MeasureSpec.UNSPECIFIED, android.view.View.MeasureSpec.UNSPECIFIED)
         val yOff = -(binding.wifiButton.height + tv.measuredHeight + dp(8))
         popup.showAsDropDown(binding.wifiButton, 0, yOff)
-        binding.root.postDelayed({ if (popup.isShowing) popup.dismiss() }, 10000)
+        binding.root.postDelayed({ if (popup.isShowing) popup.dismiss() }, 8000)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -1111,7 +1111,7 @@ class MainActivity : AppCompatActivity() {
                     android.util.Log.e("WIN11TV", "clearRecent popup fallback err=$showErr")
                     Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
                 } else {
-                    binding.root.postDelayed({ if (popup.isShowing) popup.dismiss() }, 10000)
+                    binding.root.postDelayed({ if (popup.isShowing) popup.dismiss() }, 8000)
                 }
             }, 500)
         }.start()

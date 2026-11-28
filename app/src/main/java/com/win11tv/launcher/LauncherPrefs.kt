@@ -85,9 +85,24 @@ class LauncherPrefs(context: Context) {
         setRecentApps(list)
     }
     fun removeRecentApp(key: String) {
+        val pkg = key.substringBefore("/")
         val list = getRecentApps().filter { it != key }
         setRecentApps(list)
-        prefs.edit().putLong("recent_closed_$key", System.currentTimeMillis()).apply()
+        prefs.edit()
+            .putLong("recent_closed_$key", System.currentTimeMillis())
+            .putLong("recent_closed_$pkg", System.currentTimeMillis())
+            .apply()
+    }
+
+    fun clearRecentApps() {
+        val now = System.currentTimeMillis()
+        val edit = prefs.edit()
+        getRecentApps().forEach { key ->
+            edit.putLong("recent_closed_$key", now)
+            edit.putLong("recent_closed_${key.substringBefore("/")}", now)
+        }
+        edit.putString("recent_apps", "[]")
+        edit.apply()
     }
     fun isRecentClosed(key: String, withinMs: Long = 5000L): Boolean {
         val ts = prefs.getLong("recent_closed_$key", 0L)

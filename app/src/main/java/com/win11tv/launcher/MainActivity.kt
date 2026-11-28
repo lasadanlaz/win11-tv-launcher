@@ -1007,33 +1007,55 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun clearRecentAndCache() {
-        runCatching {
-            val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
-            val tasks = am.appTasks
-            for (task in tasks) {
-                runCatching { task.finishAndRemoveTask() }
+        val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+        val miBefore = android.app.ActivityManager.MemoryInfo()
+        am.getMemoryInfo(miBefore)
+        val beforeAvail = miBefore.availMem
+
+        val recentPkgs = linkedSetOf<String>()
+        prefs.getRecentApps().forEach { recentPkgs.add(it.substringBefore("/")) }
+        getRecentApps().forEach { recentPkgs.add(it) }
+        recentPkgs.remove(packageName)
+
+        recentPkgs.forEach { pkg ->
+            runCatching {
+                am.appTasks.forEach { t ->
+                    runCatching { if (t.taskInfo?.baseActivity?.packageName == pkg) t.finishAndRemoveTask() }
+                }
             }
+            runCatching { @Suppress("DEPRECATION") am.killBackgroundProcesses(pkg) }
+            runShell("am force-stop $pkg")
         }
-        runShell("pm trim-caches 999999999999", "cmd activity remove-all-recent-tasks")
-        runCatching {
-            cacheDir.deleteRecursively()
-            externalCacheDir?.deleteRecursively()
-        }
-        Toast.makeText(this, "Recent & cache dibersihkan", Toast.LENGTH_SHORT).show()
+
+        runCatching { am.appTasks.forEach { t -> runCatching { t.finishAndRemoveTask() } } }
+        runShell("cmd activity remove-all-recent-tasks")
+        prefs.clearRecentApps()
+
+        // Best-effort cache: launcher cache + system trim (may need root/privileged permission)
+        runCatching { cacheDir.deleteRecursively(); externalCacheDir?.deleteRecursively() }
+        runShell("pm trim-caches 999999999999")
+
+        binding.root.postDelayed({
+            val miAfter = android.app.ActivityManager.MemoryInfo()
+            am.getMemoryInfo(miAfter)
+            val freedMb = ((miAfter.availMem - beforeAvail).coerceAtLeast(0L)) / (1024 * 1024)
+            val msg = if (recentPkgs.isEmpty()) {
+                "Recent & cache dibersihkan"
+            } else {
+                "Ditutup ${recentPkgs.size} app" + if (freedMb > 0) " · ${freedMb}MB dibebaskan" else ""
+            }
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+        }, 500)
     }
 
     private fun runShell(vararg commands: String) {
         commands.forEach { cmd ->
-            val ok = runCatching {
+            val okSu = runCatching {
                 Runtime.getRuntime().exec(arrayOf("su", "-c", cmd)).waitFor() == 0
             }.getOrDefault(false)
-            if (ok) return
-        }
-        commands.forEach { cmd ->
-            val ok = runCatching {
-                Runtime.getRuntime().exec(cmd).waitFor() == 0
-            }.getOrDefault(false)
-            if (ok) return
+            if (!okSu) {
+                runCatching { Runtime.getRuntime().exec(arrayOf("sh", "-c", cmd)).waitFor() == 0 }
+            }
         }
     }
 

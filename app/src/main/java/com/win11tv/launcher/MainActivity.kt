@@ -21,7 +21,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var pinnedAdapter: AppGridAdapter
     private lateinit var taskbarAdapter: TaskbarAppAdapter
-    private lateinit var recommendedAdapter: RecommendedAdapter
     private lateinit var prefs: LauncherPrefs
     private val clockHandler = Handler(Looper.getMainLooper())
     private val clockTick = object : Runnable {
@@ -60,10 +59,6 @@ class MainActivity : AppCompatActivity() {
         binding.startButton.onFocusChangeListener = focusScale(1.1f)
         binding.searchButton.setOnClickListener { openSearch() }
         binding.searchButton.onFocusChangeListener = focusScale(1.1f)
-        binding.allAppsTaskbar.setOnClickListener {
-            startActivity(Intent(this, AllAppsActivity::class.java))
-        }
-        binding.allAppsTaskbar.onFocusChangeListener = focusScale(1.1f)
         binding.settingsButton.setOnClickListener { openSettings() }
         binding.settingsButton.onFocusChangeListener = focusScale(1.1f)
 
@@ -86,19 +81,6 @@ class MainActivity : AppCompatActivity() {
         binding.pinnedApps.layoutManager = GridLayoutManager(this, 6)
         binding.pinnedApps.adapter = pinnedAdapter
 
-        recommendedAdapter = RecommendedAdapter(
-            emptyList(),
-            onClick = { hideStartMenu(); AppRepository.launch(this, it) },
-            onLongClick = { showAppOptions(it); true }
-        )
-        binding.recommendedApps.layoutManager = GridLayoutManager(this, 2)
-        binding.recommendedApps.adapter = recommendedAdapter
-
-        binding.allAppsButton.setOnClickListener {
-            hideStartMenu()
-            startActivity(Intent(this, AllAppsActivity::class.java))
-        }
-        binding.allAppsButton.onFocusChangeListener = focusScale(1.03f)
         binding.powerButton.setOnClickListener { showPowerOptions() }
         binding.powerButton.onFocusChangeListener = focusScale(1.1f)
         binding.userButton.setOnClickListener { openSettings() }
@@ -115,14 +97,14 @@ class MainActivity : AppCompatActivity() {
         prefs.ensurePinnedDefaults(visible.map { prefs.appKey(it) })
 
         val pinnedKeys = prefs.getPinned().filter { byKey.containsKey(it) }
-        val pinned = pinnedKeys.mapNotNull { byKey[it] }
         val pinnedSet = pinnedKeys.toSet()
-        val recommended = visible.filter { !pinnedSet.contains(prefs.appKey(it)) }.take(6)
+        val pinnedApps = pinnedKeys.mapNotNull { byKey[it] }
+        val otherApps = visible.filter { !pinnedSet.contains(prefs.appKey(it)) }
+        val ordered = pinnedApps + otherApps
 
-        pinnedAdapter.update(pinned)
-        taskbarAdapter.update(pinned.take(5))
-        recommendedAdapter.update(recommended)
-        binding.pinnedEmpty.visibility = if (pinned.isEmpty()) View.VISIBLE else View.GONE
+        pinnedAdapter.update(ordered)
+        taskbarAdapter.update(pinnedApps.take(6))
+        binding.pinnedEmpty.visibility = if (ordered.isEmpty()) View.VISIBLE else View.GONE
     }
 
     private fun applyIconOverride(app: AppItem): AppItem {

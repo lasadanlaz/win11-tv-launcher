@@ -98,25 +98,10 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="@string/pinned"
+                    android:text="@string/all_apps"
                     android:textColor="@color/win_text"
                     android:textSize="18sp"
                     android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/allAppsButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_tile_focus"
-                    android:paddingStart="14dp"
-                    android:paddingEnd="14dp"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="8dp"
-                    android:text="@string/all_apps"
-                    android:textColor="@color/win_text"
-                    android:textSize="14sp"
-                    android:focusable="true"
-                    android:clickable="true" />
             </LinearLayout>
 
             <TextView
@@ -130,24 +115,6 @@
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/pinnedApps"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:overScrollMode="never"
-                android:nestedScrollingEnabled="false" />
-
-            <!-- Recommended -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:text="@string/recommended"
-                android:textColor="@color/win_text"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/recommendedApps"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
@@ -266,20 +233,6 @@
             android:layout_height="48dp"
             android:layout_marginStart="8dp"
             android:overScrollMode="never" />
-
-        <ImageButton
-            android:id="@+id/allAppsTaskbar"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginStart="4dp"
-            android:background="@drawable/bg_taskbar_item"
-            android:src="@drawable/ic_apps"
-            android:contentDescription="@string/all_apps"
-            android:focusable="true"
-            android:clickable="true"
-            android:scaleType="centerInside"
-            android:padding="10dp"
-            android:tint="@color/win_text" />
 
         <View
             android:layout_width="0dp"

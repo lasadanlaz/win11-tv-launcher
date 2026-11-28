@@ -103,7 +103,7 @@ object CircularIconFactory {
         val contentH = (maxY - minY + 1).toFloat()
         val scale = if (transparentBg) {
             // Fit the whole logo inside the white disc.
-            (size * 0.92f) / max(contentW, contentH)
+            (size * 0.72f) / max(contentW, contentH)
         } else {
             // Full-bleed artwork covers the whole disc.
             size / min(contentW, contentH)

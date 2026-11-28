@@ -899,29 +899,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showWifiStatus() {
         val name = getWifiName()
-        val tv = android.widget.TextView(this).apply {
-            text = "WiFi: $name"
-            setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.win_text))
-            textSize = 14f
-            setPadding(dp(16), dp(10), dp(16), dp(10))
-            background = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_panel)
-        }
-        val popup = android.widget.PopupWindow(
-            tv,
-            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-            false
-        ).apply {
-            isOutsideTouchable = true
-            elevation = dp(8).toFloat()
-        }
-        tv.measure(
-            android.view.View.MeasureSpec.UNSPECIFIED,
-            android.view.View.MeasureSpec.UNSPECIFIED
-        )
-        val yOff = -(binding.wifiButton.height + tv.measuredHeight + dp(8))
-        popup.showAsDropDown(binding.wifiButton, 0, yOff)
-        binding.root.postDelayed({ if (popup.isShowing) popup.dismiss() }, 2500)
+        Toast.makeText(this, name, Toast.LENGTH_SHORT).show()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -963,9 +941,7 @@ class MainActivity : AppCompatActivity() {
             AppOptionsDialog.Option("Shutdown") { doShutdown() },
             AppOptionsDialog.Option("Reboot") { doReboot() },
             AppOptionsDialog.Option("Sleep") { doSleep() },
-            AppOptionsDialog.Option("Bersihkan recent app") { clearRecentAndCache() },
             AppOptionsDialog.Option("Atur posisi taskbar") { enterTaskbarAdjustMode() },
-            AppOptionsDialog.Option("Settings") { openSettings() },
             AppOptionsDialog.Option("Close") { hideStartMenu() }
         )
         AppOptionsDialog.show(this, "Power & Options", options)

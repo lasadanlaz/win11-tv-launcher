@@ -40,6 +40,13 @@ class MainActivity : AppCompatActivity() {
             clockHandler.postDelayed(this, 30_000L)
         }
     }
+    private val volumeReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            if (intent?.action == "android.media.VOLUME_CHANGED_ACTION") {
+                updateVolumeIcon()
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,6 +59,7 @@ class MainActivity : AppCompatActivity() {
         loadApps()
         updateClock()
         updateUserProfileUi()
+        updateVolumeIcon()
     }
 
     override fun onResume() {
@@ -60,11 +68,16 @@ class MainActivity : AppCompatActivity() {
         clockHandler.post(clockTick)
         loadApps()
         updateUserProfileUi()
+        updateVolumeIcon()
+        runCatching {
+            registerReceiver(volumeReceiver, android.content.IntentFilter("android.media.VOLUME_CHANGED_ACTION"))
+        }
     }
 
     override fun onPause() {
         super.onPause()
         clockHandler.removeCallbacks(clockTick)
+        runCatching { unregisterReceiver(volumeReceiver) }
     }
 
     private fun setupTaskbar() {
@@ -74,6 +87,10 @@ class MainActivity : AppCompatActivity() {
         binding.searchButton.onFocusChangeListener = focusScale(1.1f)
         binding.settingsButton.setOnClickListener { openSettings() }
         binding.settingsButton.onFocusChangeListener = focusScale(1.1f)
+        binding.wifiButton.setOnClickListener { showWifiStatus() }
+        binding.wifiButton.onFocusChangeListener = focusScale(1.1f)
+        binding.volumeButton.setOnClickListener { toggleMute() }
+        binding.volumeButton.onFocusChangeListener = focusScale(1.1f)
 
         taskbarAdapter = TaskbarAppAdapter(
             emptyList(),
@@ -534,6 +551,43 @@ class MainActivity : AppCompatActivity() {
             execAndRead(arrayOf("sh", "-c", cmd))?.let { return it }
         }
         return ""
+    }
+
+    private fun showWifiStatus() {
+        val name = getWifiName()
+        Toast.makeText(this, "WiFi: $name", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun toggleMute() {
+        val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
+        val muted = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            am.isStreamMute(android.media.AudioManager.STREAM_MUSIC)
+        } else {
+            am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) == 0
+        }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            am.adjustStreamVolume(
+                android.media.AudioManager.STREAM_MUSIC,
+                if (muted) android.media.AudioManager.ADJUST_UNMUTE else android.media.AudioManager.ADJUST_MUTE,
+                0
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            am.setStreamMute(android.media.AudioManager.STREAM_MUSIC, !muted)
+        }
+        updateVolumeIcon()
+    }
+
+    private fun updateVolumeIcon() {
+        val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
+        val muted = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            am.isStreamMute(android.media.AudioManager.STREAM_MUSIC)
+        } else {
+            am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) == 0
+        }
+        binding.volumeButton.setImageResource(
+            if (muted) R.drawable.ic_volume_mute else R.drawable.ic_volume
+        )
     }
 
     private fun showPowerOptions() {

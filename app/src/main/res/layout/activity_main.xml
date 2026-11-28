@@ -233,6 +233,36 @@
             android:padding="8dp"
             android:tint="@color/win_text_secondary" />
 
+        <ImageButton
+            android:id="@+id/wifiButton"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_taskbar_circle"
+            android:clipToOutline="true"
+            android:src="@drawable/ic_wifi"
+            android:contentDescription="WiFi"
+            android:focusable="true"
+            android:clickable="true"
+            android:scaleType="centerInside"
+            android:padding="8dp"
+            android:tint="@color/win_text_secondary" />
+
+        <ImageButton
+            android:id="@+id/volumeButton"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/bg_taskbar_circle"
+            android:clipToOutline="true"
+            android:src="@drawable/ic_volume"
+            android:contentDescription="Volume"
+            android:focusable="true"
+            android:clickable="true"
+            android:scaleType="centerInside"
+            android:padding="8dp"
+            android:tint="@color/win_text_secondary" />
+
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

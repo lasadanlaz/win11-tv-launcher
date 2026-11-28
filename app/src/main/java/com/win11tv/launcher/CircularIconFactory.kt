@@ -51,8 +51,9 @@ object CircularIconFactory {
         val srcSize = (size * 2).coerceAtLeast(64)
         val src = Bitmap.createBitmap(srcSize, srcSize, Bitmap.Config.ARGB_8888)
         val srcCanvas = Canvas(src)
-        source.setBounds(0, 0, srcSize, srcSize)
-        source.draw(srcCanvas)
+        val drawable = source.constantState?.newDrawable()?.mutate() ?: source
+        drawable.setBounds(0, 0, srcSize, srcSize)
+        drawable.draw(srcCanvas)
 
         val pixels = IntArray(srcSize * srcSize)
         src.getPixels(pixels, 0, srcSize, 0, 0, srcSize, srcSize)

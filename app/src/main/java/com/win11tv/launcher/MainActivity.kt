@@ -62,7 +62,21 @@ class MainActivity : AppCompatActivity() {
         updateUserProfileUi()
         updateVolumeIcon()
         applyTaskbarPosition()
-        binding.root.post { binding.root.setBackgroundResource(R.drawable.bg_desktop) }
+        Thread {
+            val bmp = runCatching { android.graphics.BitmapFactory.decodeResource(resources, R.drawable.win11_dark_grey) }.getOrNull()
+            val bg = if (bmp != null) {
+                val bd = android.graphics.drawable.BitmapDrawable(resources, bmp).apply {
+                    gravity = android.view.Gravity.FILL
+                }
+                val overlay = android.graphics.drawable.ColorDrawable(0x22000000)
+                android.graphics.drawable.LayerDrawable(arrayOf(bd, overlay))
+            } else null
+            runOnUiThread {
+                if (!isDestroyed && !isFinishing) {
+                    binding.root.background = bg ?: androidx.core.content.ContextCompat.getDrawable(this, R.drawable.bg_desktop)
+                }
+            }
+        }.start()
     }
 
     override fun onResume() {
@@ -151,6 +165,7 @@ class MainActivity : AppCompatActivity() {
             if (gen != loadAppsGeneration || isDestroyed || isFinishing) return@Thread
             cachedAllApps = all
             lastAppsLoadMs = android.os.SystemClock.elapsedRealtime()
+            runCatching { preloadTaskbarIcons(all) }
             runOnUiThread {
                 if (gen != loadAppsGeneration || isDestroyed || isFinishing) return@runOnUiThread
                 refreshAppsUi(all, onDone)
@@ -179,7 +194,31 @@ class MainActivity : AppCompatActivity() {
         pinnedAdapter.update(ordered)
         taskbarAdapter.update(taskbarApps)
         binding.pinnedEmpty.visibility = if (ordered.isEmpty()) View.VISIBLE else View.GONE
+        if (taskbarApps.isNotEmpty()) {
+            val density = resources.displayMetrics.density
+            val taskbarSize = (36f * density).toInt()
+            val appCtx = applicationContext
+            val preload = taskbarApps.toList()
+            Thread {
+                preload.forEach { app ->
+                    runCatching { CircularIconFactory.get(appCtx, app, taskbarSize) }
+                }
+            }.start()
+        }
         onDone?.invoke()
+    }
+
+    private fun preloadTaskbarIcons(all: List<AppItem>) {
+        val mapped = all.map { applyIconOverride(it) }
+        val byKey = mapped.associateBy { prefs.appKey(it) }
+        val pinnedKeys = prefs.getPinned().filter { byKey.containsKey(it) }
+        val taskbarApps = pinnedKeys.mapNotNull { byKey[it] }.filter { !prefs.isHidden(prefs.appKey(it)) }.take(8)
+        if (taskbarApps.isEmpty()) return
+        val density = applicationContext.resources.displayMetrics.density
+        val taskbarSize = (36f * density).toInt()
+        taskbarApps.forEach { app ->
+            runCatching { CircularIconFactory.get(applicationContext, app, taskbarSize) }
+        }
     }
 
     private fun applyIconOverride(app: AppItem): AppItem {

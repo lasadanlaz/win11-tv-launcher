@@ -56,7 +56,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupTaskbar() {
         binding.startButton.setOnClickListener { toggleStartMenu() }
-        binding.startButton.onFocusChangeListener = focusScale(1.1f)
+        binding.startButton.onFocusChangeListener = focusScale(1.25f)
         binding.searchButton.setOnClickListener { openSearch() }
         binding.searchButton.onFocusChangeListener = focusScale(1.1f)
         binding.settingsButton.setOnClickListener { openSettings() }

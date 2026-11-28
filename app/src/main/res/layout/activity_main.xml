@@ -242,8 +242,8 @@
                 android:id="@+id/clockTime"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="@color/win_text_secondary"
-                android:textSize="14sp"
+                android:textColor="@color/win_text"
+                android:textSize="12sp"
                 android:textStyle="bold"
                 android:text="12:00 PM" />
         </LinearLayout>

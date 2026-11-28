@@ -27,15 +27,19 @@ class AppGridAdapter(
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val item = items[position]
-        holder.icon.setImageDrawable(item.icon)
+        val density = holder.root.context.resources.displayMetrics.density
+        val sizePx = (44 * density).toInt()
+        holder.icon.setImageBitmap(CircularIconFactory.create(item.icon, sizePx))
+        holder.icon.scaleX = 1f
+        holder.icon.scaleY = 1f
         holder.label.text = item.label
+        holder.label.visibility = View.GONE
         holder.root.setOnClickListener { onClick(item) }
         holder.root.setOnLongClickListener { onLongClick?.invoke(item) ?: false }
         holder.root.onFocusChangeListener = View.OnFocusChangeListener { v, hasFocus ->
-            v.animate().scaleX(if (hasFocus) 1.08f else 1f)
-                .scaleY(if (hasFocus) 1.08f else 1f)
-                .setDuration(120)
-                .start()
+            val scale = if (hasFocus) 1.25f else 1f
+            holder.icon.animate().scaleX(scale).scaleY(scale).setDuration(120).start()
+            holder.label.visibility = if (hasFocus) View.VISIBLE else View.GONE
             v.isSelected = hasFocus
         }
     }

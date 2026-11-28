@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Overrides the TV Settings translucent theme so the launcher behind it is
+        dimmed less (0.35 instead of 0.8). All other items are kept identical to
+        the original theme, and the parent is the real Theme.Settings style.
+    -->
+    <style name="Theme.Settings.Transparent" parent="@com.android.tv.settings:style/Theme.Settings">
+        <item name="android:backgroundDimAmount">0.35</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowAnimationStyle">@com.android.tv.settings:style/SettingsWindowAnimationStyle</item>
+        <item name="android:backgroundDimEnabled">true</item>
+    </style>
+</resources>

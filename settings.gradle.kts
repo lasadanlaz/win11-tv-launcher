@@ -21,3 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Win11TVLauncher"
 include(":app")
+include(":overlay")

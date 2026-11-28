@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <overlay
+        android:targetPackage="com.android.tv.settings"
+        android:priority="1"
+        android:isStatic="false" />
+
+    <application
+        android:hasCode="false"
+        android:label="Win11 TV Settings Dim" />
+
+</manifest>

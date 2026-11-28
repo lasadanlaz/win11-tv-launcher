@@ -882,7 +882,7 @@ class MainActivity : AppCompatActivity() {
     private fun showWeather() {
         hideStartMenu()
         binding.weatherOverlay.visibility = View.VISIBLE
-        binding.weatherTitle.text = "Cuaca Siasem, Wanasari"
+        binding.weatherTitle.text = "Cuaca"
         binding.weatherUpdated.text = "BMKG • memuat..."
         binding.weatherStatus.visibility = View.VISIBLE
         binding.weatherStatus.text = "Memuat data cuaca realtime..."

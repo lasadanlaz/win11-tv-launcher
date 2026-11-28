@@ -173,7 +173,7 @@
 
         <LinearLayout
             android:id="@+id/weatherCard"
-            android:layout_width="440dp"
+            android:layout_width="360dp"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:background="@drawable/bg_panel"

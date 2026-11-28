@@ -1052,16 +1052,40 @@ class MainActivity : AppCompatActivity() {
                     append(" · Ditutup ${recentPkgs.size} app")
                     if (freedMb > 0) append(" · ${freedMb}MB dibebaskan")
                 }
+                val container = android.widget.LinearLayout(this@MainActivity).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    background = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_panel)
+                    setPadding(dp(16), dp(10), dp(16), dp(10))
+                }
                 val tv = android.widget.TextView(this@MainActivity).apply {
                     text = msg
                     setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.win_text))
                     textSize = 14f
-                    setPadding(dp(16), dp(10), dp(16), dp(10))
-                    background = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_panel)
                 }
-                tv.measure(android.view.View.MeasureSpec.UNSPECIFIED, android.view.View.MeasureSpec.UNSPECIFIED)
+                container.addView(tv)
+                val trackW = dp(220)
+                val trackH = dp(4)
+                val track = android.widget.FrameLayout(this@MainActivity).apply {
+                    val bg = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = dp(2).toFloat()
+                        setColor(0x40FFFFFF)
+                    }
+                    background = bg
+                    layoutParams = android.widget.LinearLayout.LayoutParams(trackW, trackH).apply { topMargin = dp(8) }
+                }
+                val fillW = (trackW * usedPct / 100f).toInt().coerceAtLeast(0)
+                val fill = android.view.View(this@MainActivity).apply {
+                    val bg = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = dp(2).toFloat()
+                        setColor(if (usedPct > 85) 0xFFFF9F0A.toInt() else android.graphics.Color.WHITE)
+                    }
+                    background = bg
+                }
+                track.addView(fill, android.widget.FrameLayout.LayoutParams(fillW, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+                container.addView(track)
+                container.measure(android.view.View.MeasureSpec.UNSPECIFIED, android.view.View.MeasureSpec.UNSPECIFIED)
                 val popup = android.widget.PopupWindow(
-                    tv,
+                    container,
                     android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
                     android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
                     false
@@ -1076,18 +1100,17 @@ class MainActivity : AppCompatActivity() {
                     if (!anchor.isAttachedToWindow) { showErr = "not_attached"; return@runCatching false }
                     val loc = IntArray(2)
                     anchor.getLocationOnScreen(loc)
-                    val x = (loc[0] + anchor.width / 2 - tv.measuredWidth / 2).coerceAtLeast(dp(8))
-                    val y = (loc[1] - tv.measuredHeight - dp(12)).coerceAtLeast(dp(8))
-                    android.util.Log.e("WIN11TV", "clearRecent popup loc=${loc[0]},${loc[1]} anchor=${anchor.width}x${anchor.height} pop=${tv.measuredWidth}x${tv.measuredHeight} xy=$x,$y")
+                    val x = (loc[0] + anchor.width / 2 - container.measuredWidth / 2).coerceAtLeast(dp(8))
+                    val y = (loc[1] - container.measuredHeight - dp(12)).coerceAtLeast(dp(8))
+                    android.util.Log.e("WIN11TV", "clearRecent popup loc=${loc[0]},${loc[1]} anchor=${anchor.width}x${anchor.height} pop=${container.measuredWidth}x${container.measuredHeight} xy=$x,$y")
                     popup.showAtLocation(window.decorView, android.view.Gravity.NO_GRAVITY, x, y)
                     android.util.Log.e("WIN11TV", "clearRecent popup showing=${popup.isShowing}")
                     true
                 }.getOrElse { e -> showErr = e.message; android.util.Log.e("WIN11TV", "clearRecent popup err", e); false }
                 if (!shown) {
                     android.util.Log.e("WIN11TV", "clearRecent popup fallback err=$showErr")
-                }
-                Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
-                if (shown) {
+                    Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+                } else {
                     binding.root.postDelayed({ if (popup.isShowing) popup.dismiss() }, 10000)
                 }
             }, 500)

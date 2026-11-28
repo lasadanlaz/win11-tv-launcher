@@ -29,7 +29,7 @@ class AppGridAdapter(
         val item = items[position]
         val density = holder.root.context.resources.displayMetrics.density
         val sizePx = (44 * density).toInt()
-        holder.icon.setImageBitmap(CircularIconFactory.create(item.icon, sizePx))
+        holder.icon.setImageDrawable(CircularIconFactory.get(holder.icon.context, item, sizePx))
         holder.icon.scaleX = 1f
         holder.icon.scaleY = 1f
         holder.label.text = item.label

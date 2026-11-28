@@ -717,6 +717,16 @@ class MainActivity : AppCompatActivity() {
         popup.showAsDropDown(binding.trayButton, -dp(120), yOff)
     }
 
+    private fun isPackageRunning(pkg: String): Boolean {
+        runCatching {
+            val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+            val procs = am.runningAppProcesses ?: return@runCatching
+            if (procs.any { it.processName == pkg || it.processName.startsWith("$pkg:") }) return true
+        }
+        val out = runShellOutput("pidof $pkg", "ps -A | grep -F $pkg")
+        return out.lineSequence().any { it.contains(pkg) }
+    }
+
     private fun getRecentApps(): List<String> {
         val myPkg = packageName
         val pkgs = linkedSetOf<String>()
@@ -736,13 +746,15 @@ class MainActivity : AppCompatActivity() {
             if (!isExcluded(pkg) && closedTs == 0L) pkgs.add(pkg)
         }
 
-        // 2) UsageStatsManager, but respect closed timestamp
+        val bootTime = System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()
+
+        // 2) UsageStatsManager - only apps used since boot, respect closed timestamp
         runCatching {
             val usm = getSystemService(android.content.Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
             val now = System.currentTimeMillis()
-            val stats = usm.queryUsageStats(android.app.usage.UsageStatsManager.INTERVAL_BEST, now - 24L * 3600 * 1000, now)
+            val stats = usm.queryUsageStats(android.app.usage.UsageStatsManager.INTERVAL_BEST, bootTime - 60_000L, now)
             stats?.asSequence()
-                ?.filter { it.lastTimeUsed > 0 }
+                ?.filter { it.lastTimeUsed >= bootTime }
                 ?.sortedByDescending { it.lastTimeUsed }
                 ?.forEach { s ->
                     val pkg = s.packageName ?: return@forEach
@@ -751,14 +763,14 @@ class MainActivity : AppCompatActivity() {
                 }
         }
 
-        // 3) Root dumpsys recents fallback (only if still empty)
+        // 3) Root dumpsys recents fallback - only if still empty; include only tasks active since boot context
         if (pkgs.isEmpty()) {
             runCatching {
                 val out = runShellOutput("dumpsys activity recents | grep -o 'cmp=[^ /}]*' | head -15")
                 out.lineSequence().forEach { line ->
                     val pkg = line.substringAfter("cmp=").trim().substringBefore("/")
                     val closedTs = closedPrefs.getLong("recent_closed_$pkg", 0L)
-                    if (!isExcluded(pkg) && !pkg.startsWith("android") && closedTs == 0L) pkgs.add(pkg)
+                    if (!isExcluded(pkg) && !pkg.startsWith("android") && closedTs == 0L && isPackageRunning(pkg)) pkgs.add(pkg)
                 }
             }
         }

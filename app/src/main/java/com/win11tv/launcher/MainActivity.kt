@@ -391,7 +391,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun openSettings() {
         runCatching {
-            startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            // Launch inside the launcher task (no NEW_TASK) so the translucent
+            // Settings window keeps the launcher + taskbar visible behind it.
+            startActivity(Intent(Settings.ACTION_SETTINGS))
         }
     }
 

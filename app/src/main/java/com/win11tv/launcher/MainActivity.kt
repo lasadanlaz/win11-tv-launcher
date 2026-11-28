@@ -23,6 +23,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var taskbarAdapter: TaskbarAppAdapter
     private lateinit var prefs: LauncherPrefs
     private var movingAppKey: String? = null
+    private var movingFromTaskbar: Boolean = false
     private val clockHandler = Handler(Looper.getMainLooper())
     private val clockTick = object : Runnable {
         override fun run() {
@@ -66,7 +67,7 @@ class MainActivity : AppCompatActivity() {
         taskbarAdapter = TaskbarAppAdapter(
             emptyList(),
             onClick = { AppRepository.launch(this, it) },
-            onLongClick = { showAppOptions(it); true }
+            onLongClick = { showTaskbarAppOptions(it); true }
         )
         binding.taskbarApps.layoutManager =
             LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
@@ -93,18 +94,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadApps() {
         val all = AppRepository.loadAllApps(this).map { applyIconOverride(it) }
-        val visible = all.filter { !prefs.isHidden(prefs.appKey(it)) }
-        val byKey = visible.associateBy { prefs.appKey(it) }
-        prefs.ensurePinnedDefaults(visible.map { prefs.appKey(it) })
+        val byKey = all.associateBy { prefs.appKey(it) }
+        prefs.ensurePinnedDefaults(all.map { prefs.appKey(it) })
 
         val pinnedKeys = prefs.getPinned().filter { byKey.containsKey(it) }
         val pinnedSet = pinnedKeys.toSet()
         val pinnedApps = pinnedKeys.mapNotNull { byKey[it] }
-        val otherApps = visible.filter { !pinnedSet.contains(prefs.appKey(it)) }
+        val otherApps = all.filter { !pinnedSet.contains(prefs.appKey(it)) }
         val ordered = pinnedApps + otherApps
 
+        val taskbarApps = pinnedApps.filter { !prefs.isHidden(prefs.appKey(it)) }.take(8)
+
         pinnedAdapter.update(ordered)
-        taskbarAdapter.update(pinnedApps.take(8))
+        taskbarAdapter.update(taskbarApps)
         binding.pinnedEmpty.visibility = if (ordered.isEmpty()) View.VISIBLE else View.GONE
     }
 
@@ -126,7 +128,6 @@ class MainActivity : AppCompatActivity() {
     private fun showAppOptions(app: AppItem) {
         val key = prefs.appKey(app)
         val isPinned = prefs.isPinned(key)
-        val isHidden = prefs.isHidden(key)
         val options = mutableListOf<AppOptionsDialog.Option>()
 
         options += AppOptionsDialog.Option("Info app") { openAppInfo(app) }
@@ -138,11 +139,25 @@ class MainActivity : AppCompatActivity() {
                 loadApps()
             }
         }
-        options += AppOptionsDialog.Option(if (isHidden) "Tampilkan app" else "Sembunyikan app") {
-            prefs.toggleHidden(key); loadApps()
-        }
         options += AppOptionsDialog.Option("Uninstall") { uninstallApp(app) }
         options += AppOptionsDialog.Option("Batal") { }
+
+        AppOptionsDialog.show(this, app.label, options)
+    }
+
+    private fun showTaskbarAppOptions(app: AppItem) {
+        val key = prefs.appKey(app)
+        val isHidden = prefs.isHidden(key)
+        val options = mutableListOf<AppOptionsDialog.Option>()
+
+        options += AppOptionsDialog.Option("Info app") { openAppInfo(app) }
+        options += AppOptionsDialog.Option("Move") { enterMoveMode(app, fromTaskbar = true) }
+        options += AppOptionsDialog.Option(if (isHidden) "Tampilkan" else "Sembunyikan") {
+            prefs.toggleHidden(key)
+            loadApps()
+        }
+        options += AppOptionsDialog.Option("Ganti icon") { showIconPicker(app) }
+        options += AppOptionsDialog.Option("Close") { }
 
         AppOptionsDialog.show(this, app.label, options)
     }
@@ -157,24 +172,40 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun enterMoveMode(app: AppItem) {
+    private fun enterMoveMode(app: AppItem, fromTaskbar: Boolean = false) {
         val key = prefs.appKey(app)
-        if (!prefs.isPinned(key)) return
+        if (!prefs.isPinned(key)) {
+            Toast.makeText(this, "Pin app dulu untuk bisa dipindah", Toast.LENGTH_SHORT).show()
+            return
+        }
         movingAppKey = key
+        movingFromTaskbar = fromTaskbar
         Toast.makeText(this, "Mode pindah: Kiri/Kanan geser, OK/Back selesai", Toast.LENGTH_SHORT).show()
-        if (binding.startMenuOverlay.visibility != View.VISIBLE) {
+        if (!fromTaskbar && binding.startMenuOverlay.visibility != View.VISIBLE) {
             showStartMenu()
         }
-        binding.startMenuCard.post { focusPinnedApp(key) }
+        binding.root.post { focusMovingApp(key) }
     }
 
     private fun exitMoveMode() {
         if (movingAppKey == null) return
         movingAppKey = null
+        movingFromTaskbar = false
         Toast.makeText(this, "Posisi app disimpan", Toast.LENGTH_SHORT).show()
     }
 
-    private fun focusPinnedApp(key: String) {
+    private fun focusMovingApp(key: String) {
+        if (movingFromTaskbar) {
+            val taskbarKeys = prefs.getPinned().filter { !prefs.isHidden(it) }.take(8)
+            val idx = taskbarKeys.indexOf(key)
+            if (idx >= 0) {
+                binding.taskbarApps.scrollToPosition(idx)
+                binding.taskbarApps.post {
+                    binding.taskbarApps.findViewHolderForAdapterPosition(idx)?.itemView?.requestFocus()
+                }
+                return
+            }
+        }
         val pinnedKeys = prefs.getPinned()
         val idx = pinnedKeys.indexOf(key)
         if (idx >= 0) {
@@ -223,6 +254,7 @@ class MainActivity : AppCompatActivity() {
     private fun hideStartMenu() {
         if (binding.startMenuOverlay.visibility != View.VISIBLE) return
         movingAppKey = null
+        movingFromTaskbar = false
         binding.startMenuCard.animate().alpha(0f).translationY(40f).setDuration(140).withEndAction {
             binding.startMenuOverlay.visibility = View.GONE
             binding.startButton.requestFocus()
@@ -282,10 +314,10 @@ class MainActivity : AppCompatActivity() {
         if (moveKey != null) {
             when (keyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> {
-                    prefs.movePinned(moveKey, -1); loadApps(); focusPinnedApp(moveKey); return true
+                    prefs.movePinned(moveKey, -1); loadApps(); focusMovingApp(moveKey); return true
                 }
                 KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                    prefs.movePinned(moveKey, 1); loadApps(); focusPinnedApp(moveKey); return true
+                    prefs.movePinned(moveKey, 1); loadApps(); focusMovingApp(moveKey); return true
                 }
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                     exitMoveMode(); return true

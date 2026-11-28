@@ -731,7 +731,7 @@ class MainActivity : AppCompatActivity() {
 
         // 2) UsageStatsManager fallback
         runCatching {
-            val usm = getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
+            val usm = getSystemService(android.content.Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
             val now = System.currentTimeMillis()
             val stats = usm.queryUsageStats(android.app.usage.UsageStatsManager.INTERVAL_BEST, now - 7L * 24 * 3600 * 1000, now)
             stats?.filter { it.lastTimeUsed > 0 }

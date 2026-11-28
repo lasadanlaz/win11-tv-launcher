@@ -242,11 +242,19 @@ class MainActivity : AppCompatActivity() {
         binding.taskbarApps.getLocationOnScreen(appsLoc)
         val left = (startLoc[0] - overlayLoc[0]).coerceAtLeast(0)
         val right = (appsLoc[0] - overlayLoc[0] + binding.taskbarApps.width).coerceAtLeast(left + 300)
+        val cardWidth = (right - left).coerceAtLeast(300)
         val lp = binding.startMenuCard.layoutParams as android.widget.FrameLayout.LayoutParams
         lp.marginStart = left
-        lp.width = (right - left).coerceAtLeast(300)
+        lp.width = cardWidth
         lp.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.START
         binding.startMenuCard.layoutParams = lp
+
+        val density = resources.displayMetrics.density
+        val cardPadding = (48 * density).toInt()
+        val cellWidth = (100 * density).toInt()
+        val span = ((cardWidth - cardPadding) / cellWidth).coerceAtLeast(2)
+        (binding.pinnedApps.layoutManager as? GridLayoutManager)?.spanCount = span
+
         binding.startMenuCard.alpha = 0f
         binding.startMenuCard.translationY = 40f
         binding.startMenuCard.animate().alpha(1f).translationY(0f).setDuration(180).start()

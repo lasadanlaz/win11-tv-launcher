@@ -23,7 +23,7 @@ object CircularIconFactory {
         var n: Long = 0
     }
 
-    private val maxCacheKb = ((Runtime.getRuntime().maxMemory() / 1024L).toInt() / 8).coerceIn(4 * 1024, 12 * 1024)
+    private val maxCacheKb = ((Runtime.getRuntime().maxMemory() / 1024L).toInt() / 16).coerceIn(2 * 1024, 4 * 1024)
     private val cache = object : LruCache<String, BitmapDrawable>(maxCacheKb) {
         override fun sizeOf(key: String, value: BitmapDrawable): Int {
             return (value.bitmap?.byteCount ?: 0) / 1024

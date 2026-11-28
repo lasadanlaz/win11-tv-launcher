@@ -26,10 +26,11 @@ class MainActivity : AppCompatActivity() {
     private var movingFromTaskbar: Boolean = false
     private var userMenuDialog: android.app.Dialog? = null
     private val pickUserImage = registerForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            handleUserImagePicked(uri)
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val path = result.data?.getStringExtra("path")
+        if (result.resultCode == RESULT_OK && !path.isNullOrBlank()) {
+            handleUserImagePicked(path)
         }
     }
     private val clockHandler = Handler(Looper.getMainLooper())
@@ -397,7 +398,10 @@ class MainActivity : AppCompatActivity() {
             "IP: ${getLocalIp()}"
 
         nameView.setOnClickListener { showEditUserNameDialog { refreshUserMenu() } }
-        avatar.setOnClickListener { userMenuDialog = dialog; pickUserImage.launch(arrayOf("image/*")) }
+        avatar.setOnClickListener {
+            userMenuDialog = dialog
+            pickUserImage.launch(Intent(this, ImagePickerActivity::class.java))
+        }
         closeBtn.setOnClickListener { dialog.dismiss() }
 
         userMenuDialog = dialog
@@ -427,23 +431,19 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun handleUserImagePicked(uri: android.net.Uri) {
-        try {
-            contentResolver.takePersistableUriPermission(
-                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-        } catch (_: Exception) { }
-        val file = java.io.File(filesDir, "user_avatar.jpg")
+    private fun handleUserImagePicked(path: String) {
+        val src = java.io.File(path)
+        val dest = java.io.File(filesDir, "user_avatar.jpg")
         runCatching {
-            contentResolver.openInputStream(uri)?.use { input ->
-                java.io.FileOutputStream(file).use { out -> input.copyTo(out) }
+            src.inputStream().use { input ->
+                java.io.FileOutputStream(dest).use { out -> input.copyTo(out) }
             }
-            prefs.setUserIconPath(file.absolutePath)
+            prefs.setUserIconPath(dest.absolutePath)
             updateUserProfileUi()
             val dialog = userMenuDialog
             if (dialog != null && dialog.isShowing) {
                 val avatar = dialog.findViewById<com.google.android.material.imageview.ShapeableImageView>(R.id.userMenuAvatar)
-                val bmp = android.graphics.BitmapFactory.decodeFile(file.absolutePath)
+                val bmp = android.graphics.BitmapFactory.decodeFile(dest.absolutePath)
                 if (bmp != null) {
                     avatar.setImageBitmap(bmp)
                     avatar.imageTintList = null

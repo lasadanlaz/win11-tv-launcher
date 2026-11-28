@@ -55,6 +55,12 @@
             android:exported="false"
             android:screenOrientation="landscape"
             android:theme="@style/Theme.Win11TVLauncher" />
+
+        <activity
+            android:name=".ImagePickerActivity"
+            android:exported="false"
+            android:screenOrientation="landscape"
+            android:theme="@style/Theme.Win11TVLauncher" />
     </application>
 
 </manifest>

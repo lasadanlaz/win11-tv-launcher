@@ -234,10 +234,27 @@ class MainActivity : AppCompatActivity() {
 
     private fun showStartMenu() {
         binding.startMenuOverlay.visibility = View.VISIBLE
+        val overlayLoc = IntArray(2)
+        val startLoc = IntArray(2)
+        val appsLoc = IntArray(2)
+        binding.startMenuOverlay.getLocationOnScreen(overlayLoc)
+        binding.startButton.getLocationOnScreen(startLoc)
+        binding.taskbarApps.getLocationOnScreen(appsLoc)
+        val left = (startLoc[0] - overlayLoc[0]).coerceAtLeast(0)
+        val right = (appsLoc[0] - overlayLoc[0] + binding.taskbarApps.width).coerceAtLeast(left + 300)
+        val lp = binding.startMenuCard.layoutParams as android.widget.FrameLayout.LayoutParams
+        lp.marginStart = left
+        lp.width = (right - left).coerceAtLeast(300)
+        lp.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.START
+        binding.startMenuCard.layoutParams = lp
         binding.startMenuCard.alpha = 0f
         binding.startMenuCard.translationY = 40f
         binding.startMenuCard.animate().alpha(1f).translationY(0f).setDuration(180).start()
-        binding.startMenuCard.post { binding.searchBox.requestFocus() }
+        binding.startMenuCard.post {
+            val first = binding.pinnedApps.layoutManager?.findViewByPosition(0)
+                ?: binding.pinnedApps.getChildAt(0)
+            (first ?: binding.searchBox).requestFocus()
+        }
     }
 
     private fun hideStartMenu() {
@@ -280,15 +297,80 @@ class MainActivity : AppCompatActivity() {
 
     private fun showPowerOptions() {
         val options = listOf(
+            AppOptionsDialog.Option("Shutdown") { doShutdown() },
+            AppOptionsDialog.Option("Reboot") { doReboot() },
+            AppOptionsDialog.Option("Sleep") { doSleep() },
+            AppOptionsDialog.Option("Clear app recent & cache") { clearRecentAndCache() },
             AppOptionsDialog.Option("Settings") { openSettings() },
-            AppOptionsDialog.Option("Device Settings") {
-                runCatching {
-                    startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }
-            },
-            AppOptionsDialog.Option("Close Menu") { hideStartMenu() }
+            AppOptionsDialog.Option("Close") { hideStartMenu() }
         )
         AppOptionsDialog.show(this, "Power & Options", options)
+    }
+
+    private fun doShutdown() {
+        val intents = listOf(
+            Intent("android.intent.action.ACTION_REQUEST_SHUTDOWN").putExtra("android.intent.extra.KEY_CONFIRM", false),
+            Intent("com.android.internal.intent.action.REQUEST_SHUTDOWN").putExtra("android.intent.extra.KEY_CONFIRM", false)
+        )
+        for (intent in intents) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val ok = runCatching { startActivity(intent) }.isSuccess
+            if (ok) return
+        }
+        runShell("reboot -p", "svc power shutdown")
+    }
+
+    private fun doReboot() {
+        val intent = Intent(Intent.ACTION_REBOOT).apply {
+            putExtra("nowait", 1)
+            putExtra("interval", 1)
+            putExtra("window", 0)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val ok = runCatching { startActivity(intent) }.isSuccess
+        if (ok) return
+        runShell("reboot", "svc power reboot")
+    }
+
+    private fun doSleep() {
+        val ok = runCatching {
+            val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
+            val method = pm.javaClass.getMethod("goToSleep", Long::class.javaPrimitiveType)
+            method.invoke(pm, System.currentTimeMillis())
+        }.isSuccess
+        if (ok) return
+        runShell("input keyevent KEYCODE_SLEEP", "input keyevent 223")
+    }
+
+    private fun clearRecentAndCache() {
+        runCatching {
+            val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+            val tasks = am.appTasks
+            for (task in tasks) {
+                runCatching { task.finishAndRemoveTask() }
+            }
+        }
+        runShell("pm trim-caches 999999999999", "cmd activity remove-all-recent-tasks")
+        runCatching {
+            cacheDir.deleteRecursively()
+            externalCacheDir?.deleteRecursively()
+        }
+        Toast.makeText(this, "Recent & cache dibersihkan", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun runShell(vararg commands: String) {
+        commands.forEach { cmd ->
+            val ok = runCatching {
+                Runtime.getRuntime().exec(arrayOf("su", "-c", cmd)).waitFor() == 0
+            }.getOrDefault(false)
+            if (ok) return
+        }
+        commands.forEach { cmd ->
+            val ok = runCatching {
+                Runtime.getRuntime().exec(cmd).waitFor() == 0
+            }.getOrDefault(false)
+            if (ok) return
+        }
     }
 
     private fun focusScale(scale: Float) = View.OnFocusChangeListener { v, hasFocus ->

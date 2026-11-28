@@ -3,61 +3,73 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_panel"
-    android:orientation="horizontal"
-    android:padding="10dp">
+    android:orientation="vertical"
+    android:padding="8dp">
 
-    <ImageButton
-        android:id="@+id/trayClean"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:background="@drawable/bg_taskbar_item"
-        android:contentDescription="Bersihkan recent"
-        android:focusable="true"
-        android:clickable="true"
-        android:padding="14dp"
-        android:scaleType="centerInside"
-        android:src="@drawable/ic_clean"
-        android:tint="@color/win_text" />
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
 
-    <ImageButton
-        android:id="@+id/trayRecents"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:layout_marginStart="8dp"
-        android:background="@drawable/bg_taskbar_item"
-        android:contentDescription="Recent apps"
-        android:focusable="true"
-        android:clickable="true"
-        android:padding="14dp"
-        android:scaleType="centerInside"
-        android:src="@drawable/ic_recents"
-        android:tint="@color/win_text" />
+        <ImageButton
+            android:id="@+id/trayClean"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="@drawable/bg_taskbar_item"
+            android:contentDescription="Bersihkan recent"
+            android:focusable="true"
+            android:clickable="true"
+            android:padding="10dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_clean"
+            android:tint="@color/win_text" />
 
-    <ImageButton
-        android:id="@+id/trayWeather"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:layout_marginStart="8dp"
-        android:background="@drawable/bg_taskbar_item"
-        android:contentDescription="Cuaca"
-        android:focusable="true"
-        android:clickable="true"
-        android:padding="14dp"
-        android:scaleType="centerInside"
-        android:src="@drawable/ic_weather"
-        android:tint="@color/win_text" />
+        <ImageButton
+            android:id="@+id/trayRecents"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_taskbar_item"
+            android:contentDescription="Recent apps"
+            android:focusable="true"
+            android:clickable="true"
+            android:padding="10dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_recents"
+            android:tint="@color/win_text" />
+    </LinearLayout>
 
-    <ImageButton
-        android:id="@+id/traySettings"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:layout_marginStart="8dp"
-        android:background="@drawable/bg_taskbar_item"
-        android:contentDescription="Pengaturan TV box"
-        android:focusable="true"
-        android:clickable="true"
-        android:padding="14dp"
-        android:scaleType="centerInside"
-        android:src="@drawable/ic_settings"
-        android:tint="@color/win_text" />
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/trayWeather"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="@drawable/bg_taskbar_item"
+            android:contentDescription="Cuaca"
+            android:focusable="true"
+            android:clickable="true"
+            android:padding="10dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_weather"
+            android:tint="@color/win_text" />
+
+        <ImageButton
+            android:id="@+id/traySettings"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_taskbar_item"
+            android:contentDescription="Pengaturan TV box"
+            android:focusable="true"
+            android:clickable="true"
+            android:padding="10dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_settings"
+            android:tint="@color/win_text" />
+    </LinearLayout>
 </LinearLayout>

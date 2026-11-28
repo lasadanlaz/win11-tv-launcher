@@ -696,7 +696,7 @@ class MainActivity : AppCompatActivity() {
             orientation = android.widget.LinearLayout.VERTICAL
         }
         scroll.addView(list)
-        container.addView(scroll, android.widget.LinearLayout.LayoutParams(dp(360), dp(320)))
+        container.addView(scroll, android.widget.LinearLayout.LayoutParams(dp(280), dp(300)))
 
         val popup = android.widget.PopupWindow(
             container,
@@ -728,8 +728,9 @@ class MainActivity : AppCompatActivity() {
                         isClickable = true
                         background = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_taskbar_item)
                     }
+                    val iconSize = dp(32)
                     val icon = android.widget.ImageView(this).apply {
-                        layoutParams = android.widget.LinearLayout.LayoutParams(dp(32), dp(32))
+                        layoutParams = android.widget.LinearLayout.LayoutParams(iconSize, iconSize)
                     }
                     val label = android.widget.TextView(this).apply {
                         layoutParams = android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -749,11 +750,19 @@ class MainActivity : AppCompatActivity() {
                     }
                     runCatching {
                         val ai = packageManager.getApplicationInfo(pkg, 0)
-                        icon.setImageDrawable(packageManager.getApplicationIcon(ai))
-                        label.text = packageManager.getApplicationLabel(ai).toString()
+                        val appLabel = packageManager.getApplicationLabel(ai).toString()
+                        val appIcon = packageManager.getApplicationIcon(ai)
+                        val act = packageManager.getLaunchIntentForPackage(pkg)?.component?.className ?: pkg
+                        label.text = appLabel
+                        icon.setImageDrawable(CircularIconFactory.get(this@MainActivity, AppItem(appLabel, pkg, act, appIcon), iconSize))
                     }.onFailure {
                         label.text = pkg
-                        icon.setImageResource(R.drawable.ic_apps)
+                        val fallback = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.ic_apps)
+                        if (fallback != null) {
+                            icon.setImageDrawable(CircularIconFactory.get(this@MainActivity, AppItem(pkg, pkg, pkg, fallback), iconSize))
+                        } else {
+                            icon.setImageResource(R.drawable.ic_apps)
+                        }
                     }
                     val removeAction = {
                         removeRecentApp(pkg)

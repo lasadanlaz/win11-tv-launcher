@@ -30,4 +30,11 @@
     <color name="lb_preference_decor_list_background">#00000000</color>
     <color name="legacy_app_item_background">#14FFFFFF</color>
     <color name="pin_number_picker_focused_background">#3360CDFF</color>
+    <!-- Dialogs/panels -->
+    <color name="lb_dialog_activity_background">#CC1F2430</color>
+    <color name="lb_guidedactions_background">#F21F2430</color>
+    <color name="lb_guidedactions_background_dark">#E61A1F2B</color>
+    <color name="pin_dialog_background">#F21F2430</color>
+    <color name="pin_dialog_text_color_disabled">#66FFFFFF</color>
+    <color name="pin_dialog_text_color_enabled">#FFFFFFFF</color>
 </resources>

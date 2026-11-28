@@ -5,33 +5,6 @@
     android:layout_height="match_parent"
     android:background="@drawable/bg_desktop">
 
-    <!-- Desktop subtle branding -->
-    <LinearLayout
-        android:id="@+id/desktopBrand"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:gravity="end"
-        android:padding="24dp"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
-        <TextClock
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:format12Hour="HH:mm"
-            android:format24Hour="HH:mm"
-            android:textColor="@color/win_text"
-            android:textSize="28sp"
-            android:textStyle="bold" />
-        <TextClock
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:format12Hour="EEE, dd MMM yyyy"
-            android:format24Hour="EEE, dd MMM yyyy"
-            android:textColor="@color/win_text_secondary"
-            android:textSize="14sp" />
-    </LinearLayout>
-
     <!-- Start menu overlay -->
     <FrameLayout
         android:id="@+id/startMenuOverlay"
@@ -259,20 +232,20 @@
             android:orientation="vertical"
             android:gravity="end">
             <TextView
-                android:id="@+id/clockTime"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="@color/win_text"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                android:text="12:00" />
-            <TextView
                 android:id="@+id/clockDate"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="@color/win_text_secondary"
+                android:textColor="@color/win_text"
                 android:textSize="12sp"
                 android:text="01/01/2026" />
+            <TextView
+                android:id="@+id/clockTime"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/win_text_secondary"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:text="12:00 PM" />
         </LinearLayout>
     </LinearLayout>
 

@@ -205,7 +205,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateClock() {
         val now = Date()
-        binding.clockTime.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
+        binding.clockTime.text = SimpleDateFormat("h:mm a", Locale.getDefault()).format(now)
         binding.clockDate.text = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(now)
     }
 

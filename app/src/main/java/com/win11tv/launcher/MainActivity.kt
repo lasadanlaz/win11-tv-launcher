@@ -1009,60 +1009,62 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun clearRecentAndCache() {
-        val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
-        val miBefore = android.app.ActivityManager.MemoryInfo()
-        am.getMemoryInfo(miBefore)
-        val beforeAvail = miBefore.availMem
+        Thread {
+            val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+            val miBefore = android.app.ActivityManager.MemoryInfo()
+            am.getMemoryInfo(miBefore)
+            val beforeAvail = miBefore.availMem
 
-        val recentPkgs = linkedSetOf<String>()
-        prefs.getRecentApps().forEach { recentPkgs.add(it.substringBefore("/")) }
-        getRecentApps().forEach { recentPkgs.add(it) }
-        recentPkgs.remove(packageName)
+            val recentPkgs = linkedSetOf<String>()
+            prefs.getRecentApps().forEach { recentPkgs.add(it.substringBefore("/")) }
+            getRecentApps().forEach { recentPkgs.add(it) }
+            recentPkgs.remove(packageName)
 
-        recentPkgs.forEach { pkg ->
-            runCatching {
-                am.appTasks.forEach { t ->
-                    runCatching { if (t.taskInfo?.baseActivity?.packageName == pkg) t.finishAndRemoveTask() }
+            recentPkgs.forEach { pkg ->
+                runCatching {
+                    am.appTasks.forEach { t ->
+                        runCatching { if (t.taskInfo?.baseActivity?.packageName == pkg) t.finishAndRemoveTask() }
+                    }
                 }
+                runCatching { @Suppress("DEPRECATION") am.killBackgroundProcesses(pkg) }
+                runShell("am force-stop $pkg")
             }
-            runCatching { @Suppress("DEPRECATION") am.killBackgroundProcesses(pkg) }
-            runShell("am force-stop $pkg")
-        }
 
-        runCatching { am.appTasks.forEach { t -> runCatching { t.finishAndRemoveTask() } } }
-        runShell("cmd activity remove-all-recent-tasks")
-        prefs.clearRecentApps()
+            runCatching { am.appTasks.forEach { t -> runCatching { t.finishAndRemoveTask() } } }
+            runShell("cmd activity remove-all-recent-tasks")
+            prefs.clearRecentApps()
 
-        // Cache clearing excluded for launcher by user request
-
-        binding.root.postDelayed({
-            val miAfter = android.app.ActivityManager.MemoryInfo()
-            am.getMemoryInfo(miAfter)
-            val freedMb = ((miAfter.availMem - beforeAvail).coerceAtLeast(0L)) / (1024 * 1024)
-            val usedPct = if (miAfter.totalMem > 0) ((miAfter.totalMem - miAfter.availMem) * 100 / miAfter.totalMem).toInt() else 0
-            val msg = buildString {
-                append("Memori $usedPct% terpakai")
-                if (recentPkgs.isNotEmpty()) append(" · Ditutup ${recentPkgs.size} app")
-                if (freedMb > 0) append(" · ${freedMb}MB dibebaskan")
-            }
-            val tv = android.widget.TextView(this).apply {
-                text = msg
-                setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.win_text))
-                textSize = 14f
-                setPadding(dp(16), dp(10), dp(16), dp(10))
-                background = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_panel)
-            }
-            val popup = android.widget.PopupWindow(
-                tv,
-                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-                false
-            ).apply { isOutsideTouchable = true; elevation = dp(8).toFloat() }
-            tv.measure(android.view.View.MeasureSpec.UNSPECIFIED, android.view.View.MeasureSpec.UNSPECIFIED)
-            val yOff = -(binding.trayButton.height + tv.measuredHeight + dp(8))
-            popup.showAsDropDown(binding.trayButton, 0, yOff)
-            binding.root.postDelayed({ if (popup.isShowing) popup.dismiss() }, 10000)
-        }, 500)
+            binding.root.postDelayed({
+                if (isFinishing || isDestroyed) return@postDelayed
+                val miAfter = android.app.ActivityManager.MemoryInfo()
+                am.getMemoryInfo(miAfter)
+                val freedMb = ((miAfter.availMem - beforeAvail).coerceAtLeast(0L)) / (1024 * 1024)
+                val usedPct = if (miAfter.totalMem > 0) ((miAfter.totalMem - miAfter.availMem) * 100 / miAfter.totalMem).toInt() else 0
+                val msg = buildString {
+                    append("Memori $usedPct% terpakai")
+                    append(" · Ditutup ${recentPkgs.size} app")
+                    if (freedMb > 0) append(" · ${freedMb}MB dibebaskan")
+                }
+                val tv = android.widget.TextView(this@MainActivity).apply {
+                    text = msg
+                    setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.win_text))
+                    textSize = 14f
+                    setPadding(dp(16), dp(10), dp(16), dp(10))
+                    background = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_panel)
+                }
+                val popup = android.widget.PopupWindow(
+                    tv,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                    false
+                ).apply { isOutsideTouchable = true; elevation = dp(8).toFloat() }
+                tv.measure(android.view.View.MeasureSpec.UNSPECIFIED, android.view.View.MeasureSpec.UNSPECIFIED)
+                val anchor = binding.trayButton
+                val yOff = -(anchor.height + tv.measuredHeight + dp(8))
+                runCatching { popup.showAsDropDown(anchor, 0, yOff) }
+                binding.root.postDelayed({ if (popup.isShowing) popup.dismiss() }, 10000)
+            }, 500)
+        }.start()
     }
 
     private fun runShell(vararg commands: String) {

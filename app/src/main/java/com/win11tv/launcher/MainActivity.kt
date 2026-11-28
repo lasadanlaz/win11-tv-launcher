@@ -24,6 +24,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prefs: LauncherPrefs
     private var movingAppKey: String? = null
     private var movingFromTaskbar: Boolean = false
+    private var adjustingTaskbar = false
     private var userMenuDialog: android.app.Dialog? = null
     private val pickUserImage = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
@@ -58,6 +59,7 @@ class MainActivity : AppCompatActivity() {
         updateClock()
         updateUserProfileUi()
         updateVolumeIcon()
+        applyTaskbarPosition()
     }
 
     override fun onResume() {
@@ -557,6 +559,30 @@ class MainActivity : AppCompatActivity() {
         return ""
     }
 
+    private fun applyTaskbarPosition() {
+        val pos = prefs.getTaskbarPosition().coerceIn(0, 100)
+        val left = pos.toFloat().coerceAtLeast(0.001f)
+        val right = (100 - pos).toFloat().coerceAtLeast(0.001f)
+        (binding.taskbarSpacerLeft.layoutParams as? android.widget.LinearLayout.LayoutParams)?.let {
+            it.weight = left; binding.taskbarSpacerLeft.layoutParams = it
+        }
+        (binding.taskbarSpacerRight.layoutParams as? android.widget.LinearLayout.LayoutParams)?.let {
+            it.weight = right; binding.taskbarSpacerRight.layoutParams = it
+        }
+    }
+
+    private fun enterTaskbarAdjustMode() {
+        adjustingTaskbar = true
+        Toast.makeText(this, "Atur posisi: Kiri/Kanan geser, OK/Back selesai", Toast.LENGTH_SHORT).show()
+        hideStartMenu()
+    }
+
+    private fun exitTaskbarAdjustMode() {
+        if (!adjustingTaskbar) return
+        adjustingTaskbar = false
+        Toast.makeText(this, "Posisi taskbar disimpan", Toast.LENGTH_SHORT).show()
+    }
+
     private fun showTrayMenu() {
         val view = layoutInflater.inflate(R.layout.popup_tray_menu, null)
         val popup = android.widget.PopupWindow(
@@ -894,6 +920,7 @@ class MainActivity : AppCompatActivity() {
             AppOptionsDialog.Option("Reboot") { doReboot() },
             AppOptionsDialog.Option("Sleep") { doSleep() },
             AppOptionsDialog.Option("Clear app recent & cache") { clearRecentAndCache() },
+            AppOptionsDialog.Option("Atur posisi taskbar") { enterTaskbarAdjustMode() },
             AppOptionsDialog.Option("Settings") { openSettings() },
             AppOptionsDialog.Option("Close") { hideStartMenu() }
         )
@@ -974,6 +1001,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (adjustingTaskbar) {
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> {
+                    prefs.setTaskbarPosition(prefs.getTaskbarPosition() - 2)
+                    applyTaskbarPosition(); return true
+                }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    prefs.setTaskbarPosition(prefs.getTaskbarPosition() + 2)
+                    applyTaskbarPosition(); return true
+                }
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BACK -> {
+                    exitTaskbarAdjustMode(); return true
+                }
+            }
+        }
         val moveKey = movingAppKey
         if (moveKey != null) {
             when (keyCode) {
@@ -1003,6 +1045,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onBackPressed() {
+        if (adjustingTaskbar) {
+            exitTaskbarAdjustMode()
+            return
+        }
         if (movingAppKey != null) {
             exitMoveMode()
             return

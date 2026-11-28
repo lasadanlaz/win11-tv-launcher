@@ -1030,8 +1030,14 @@ class MainActivity : AppCompatActivity() {
                 runShell("am force-stop $pkg")
             }
 
-            runCatching { am.appTasks.forEach { t -> runCatching { t.finishAndRemoveTask() } } }
-            runShell("cmd activity remove-all-recent-tasks")
+            runCatching {
+                am.appTasks.forEach { t ->
+                    runCatching {
+                        val pkg = t.taskInfo?.baseActivity?.packageName
+                        if (pkg != null && pkg != packageName) t.finishAndRemoveTask()
+                    }
+                }
+            }
             prefs.clearRecentApps()
 
             binding.root.postDelayed({

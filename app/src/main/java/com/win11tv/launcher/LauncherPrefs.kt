@@ -74,10 +74,14 @@ class LauncherPrefs(context: Context) {
 
     fun getRecentApps(): MutableList<String> = getStringList("recent_apps")
     fun recordRecentApp(key: String) {
+        val pkg = key.substringBefore("/")
         val list = getRecentApps().filter { it != key }.toMutableList()
         list.add(0, key)
         while (list.size > 20) list.removeAt(list.size - 1)
-        prefs.edit().remove("recent_closed_$key").apply()
+        prefs.edit()
+            .remove("recent_closed_$key")
+            .remove("recent_closed_$pkg")
+            .apply()
         setRecentApps(list)
     }
     fun removeRecentApp(key: String) {

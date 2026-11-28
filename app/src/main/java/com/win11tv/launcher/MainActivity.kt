@@ -720,37 +720,45 @@ class MainActivity : AppCompatActivity() {
     private fun getRecentApps(): List<String> {
         val myPkg = packageName
         val pkgs = linkedSetOf<String>()
+        val closedPrefs = getSharedPreferences("launcher_prefs", MODE_PRIVATE)
 
-        // 1) From launcher prefs (recorded on app launch)
-        prefs.getRecentApps().forEach { key ->
-            val pkg = key.substringBefore("/")
-            if (pkg.isNotBlank() && pkg != myPkg && !pkg.startsWith("com.android.systemui")) {
-                pkgs.add(pkg)
-            }
+        fun isExcluded(pkg: String): Boolean {
+            return pkg.isBlank() || pkg == myPkg ||
+                pkg == "com.android.systemui" ||
+                pkg.startsWith("com.google.android.inputmethod") ||
+                pkg.startsWith("com.android.inputmethod")
         }
 
-        // 2) UsageStatsManager fallback
+        // 1) From launcher prefs (recorded on app launch) - most reliable
+        prefs.getRecentApps().forEach { key ->
+            val pkg = key.substringBefore("/")
+            val closedTs = closedPrefs.getLong("recent_closed_$pkg", 0L)
+            if (!isExcluded(pkg) && closedTs == 0L) pkgs.add(pkg)
+        }
+
+        // 2) UsageStatsManager, but respect closed timestamp
         runCatching {
             val usm = getSystemService(android.content.Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
             val now = System.currentTimeMillis()
-            val stats = usm.queryUsageStats(android.app.usage.UsageStatsManager.INTERVAL_BEST, now - 7L * 24 * 3600 * 1000, now)
-            stats?.filter { it.lastTimeUsed > 0 }
+            val stats = usm.queryUsageStats(android.app.usage.UsageStatsManager.INTERVAL_BEST, now - 24L * 3600 * 1000, now)
+            stats?.asSequence()
+                ?.filter { it.lastTimeUsed > 0 }
                 ?.sortedByDescending { it.lastTimeUsed }
                 ?.forEach { s ->
                     val pkg = s.packageName ?: return@forEach
-                    if (pkg != myPkg && !pkg.startsWith("com.android.systemui")) pkgs.add(pkg)
+                    val closedTs = closedPrefs.getLong("recent_closed_$pkg", 0L)
+                    if (!isExcluded(pkg) && s.lastTimeUsed > closedTs) pkgs.add(pkg)
                 }
         }
 
-        // 3) Root dumpsys fallback
+        // 3) Root dumpsys recents fallback (only if still empty)
         if (pkgs.isEmpty()) {
             runCatching {
-                val out = runShellOutput("dumpsys activity recents | grep -o 'cmp=[^ /}]*' | head -20")
+                val out = runShellOutput("dumpsys activity recents | grep -o 'cmp=[^ /}]*' | head -15")
                 out.lineSequence().forEach { line ->
                     val pkg = line.substringAfter("cmp=").trim().substringBefore("/")
-                    if (pkg.isNotBlank() && pkg != myPkg && !pkg.startsWith("android") && !pkg.startsWith("com.android.systemui")) {
-                        pkgs.add(pkg)
-                    }
+                    val closedTs = closedPrefs.getLong("recent_closed_$pkg", 0L)
+                    if (!isExcluded(pkg) && !pkg.startsWith("android") && closedTs == 0L) pkgs.add(pkg)
                 }
             }
         }

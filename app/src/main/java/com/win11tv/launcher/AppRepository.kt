@@ -52,6 +52,8 @@ object AppRepository {
     }
 
     fun launch(context: Context, app: AppItem) {
+        val prefs = LauncherPrefs(context)
+        prefs.recordRecentApp(prefs.appKey(app))
         val intent = Intent(Intent.ACTION_MAIN).apply {
             addCategory(
                 if (app.isTvApp) Intent.CATEGORY_LEANBACK_LAUNCHER

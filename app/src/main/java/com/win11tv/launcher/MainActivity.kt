@@ -720,31 +720,52 @@ class MainActivity : AppCompatActivity() {
     private fun getRecentApps(): List<String> {
         val myPkg = packageName
         val pkgs = linkedSetOf<String>()
-        runCatching {
-            val out = runShellOutput("dumpsys activity recents | grep -o 'cmp=[^ /}]*' | head -20")
-            out.lineSequence().forEach { line ->
-                val pkg = line.substringAfter("cmp=").trim().substringBefore("/")
-                if (pkg.isNotBlank() && pkg != myPkg && !pkg.startsWith("android") && !pkg.startsWith("com.android.systemui")) {
-                    pkgs.add(pkg)
-                }
+
+        // 1) From launcher prefs (recorded on app launch)
+        prefs.getRecentApps().forEach { key ->
+            val pkg = key.substringBefore("/")
+            if (pkg.isNotBlank() && pkg != myPkg && !pkg.startsWith("com.android.systemui")) {
+                pkgs.add(pkg)
             }
         }
+
+        // 2) UsageStatsManager fallback
+        runCatching {
+            val usm = getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
+            val now = System.currentTimeMillis()
+            val stats = usm.queryUsageStats(android.app.usage.UsageStatsManager.INTERVAL_BEST, now - 7L * 24 * 3600 * 1000, now)
+            stats?.filter { it.lastTimeUsed > 0 }
+                ?.sortedByDescending { it.lastTimeUsed }
+                ?.forEach { s ->
+                    val pkg = s.packageName ?: return@forEach
+                    if (pkg != myPkg && !pkg.startsWith("com.android.systemui")) pkgs.add(pkg)
+                }
+        }
+
+        // 3) Root dumpsys fallback
         if (pkgs.isEmpty()) {
             runCatching {
-                val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
-                @Suppress("DEPRECATION")
-                val tasks = am.getRunningTasks(10)
-                tasks.forEach { t ->
-                    val pkg = t.topActivity?.packageName ?: return@forEach
-                    if (pkg != myPkg) pkgs.add(pkg)
+                val out = runShellOutput("dumpsys activity recents | grep -o 'cmp=[^ /}]*' | head -20")
+                out.lineSequence().forEach { line ->
+                    val pkg = line.substringAfter("cmp=").trim().substringBefore("/")
+                    if (pkg.isNotBlank() && pkg != myPkg && !pkg.startsWith("android") && !pkg.startsWith("com.android.systemui")) {
+                        pkgs.add(pkg)
+                    }
                 }
             }
         }
-        return pkgs.toList().take(12)
+
+        return pkgs.filter { pkg ->
+            runCatching { packageManager.getApplicationInfo(pkg, 0) }.isSuccess
+        }.take(12)
     }
 
     private fun removeRecentApp(pkg: String) {
-        runShell("am force-stop $pkg")
+        // Mark closed in prefs for all keys of this package
+        prefs.getRecentApps().filter { it.substringBefore("/") == pkg }.forEach { prefs.removeRecentApp(it) }
+        // Also ensure a closed marker exists even if not in list
+        prefs.removeRecentApp(pkg)
+
         runCatching {
             val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
             am.appTasks.forEach { t ->
@@ -752,7 +773,10 @@ class MainActivity : AppCompatActivity() {
                     if (t.taskInfo?.baseActivity?.packageName == pkg) t.finishAndRemoveTask()
                 }
             }
+            @Suppress("DEPRECATION")
+            am.killBackgroundProcesses(pkg)
         }
+        runShell("am force-stop $pkg")
     }
 
     private fun showWeather() {

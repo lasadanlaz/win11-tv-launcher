@@ -72,6 +72,25 @@ class LauncherPrefs(context: Context) {
     fun getTaskbarPosition(): Int = prefs.getInt("taskbar_position", 50).coerceIn(0, 100)
     fun setTaskbarPosition(value: Int) { prefs.edit().putInt("taskbar_position", value.coerceIn(0, 100)).apply() }
 
+    fun getRecentApps(): MutableList<String> = getStringList("recent_apps")
+    fun recordRecentApp(key: String) {
+        val list = getRecentApps().filter { it != key }.toMutableList()
+        list.add(0, key)
+        while (list.size > 20) list.removeAt(list.size - 1)
+        prefs.edit().remove("recent_closed_$key").apply()
+        setRecentApps(list)
+    }
+    fun removeRecentApp(key: String) {
+        val list = getRecentApps().filter { it != key }
+        setRecentApps(list)
+        prefs.edit().putLong("recent_closed_$key", System.currentTimeMillis()).apply()
+    }
+    fun isRecentClosed(key: String, withinMs: Long = 5000L): Boolean {
+        val ts = prefs.getLong("recent_closed_$key", 0L)
+        return ts > 0 && (System.currentTimeMillis() - ts) < withinMs
+    }
+    private fun setRecentApps(list: List<String>) = putStringList("recent_apps", list)
+
     private fun getStringList(key: String): MutableList<String> {
         val raw = prefs.getString(key, null) ?: return mutableListOf()
         return runCatching {

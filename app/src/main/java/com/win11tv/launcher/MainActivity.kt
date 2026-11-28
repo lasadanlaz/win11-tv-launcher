@@ -1041,6 +1041,7 @@ class MainActivity : AppCompatActivity() {
             prefs.clearRecentApps()
 
             binding.root.postDelayed({
+                android.util.Log.e("WIN11TV", "clearRecent callback finishing=$isFinishing destroyed=$isDestroyed pkgs=${recentPkgs.size}")
                 if (isFinishing || isDestroyed) return@postDelayed
                 val miAfter = android.app.ActivityManager.MemoryInfo()
                 am.getMemoryInfo(miAfter)

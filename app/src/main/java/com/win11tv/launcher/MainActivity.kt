@@ -1039,12 +1039,29 @@ class MainActivity : AppCompatActivity() {
             val miAfter = android.app.ActivityManager.MemoryInfo()
             am.getMemoryInfo(miAfter)
             val freedMb = ((miAfter.availMem - beforeAvail).coerceAtLeast(0L)) / (1024 * 1024)
-            val msg = if (recentPkgs.isEmpty()) {
-                "Recent & cache dibersihkan"
-            } else {
-                "Ditutup ${recentPkgs.size} app" + if (freedMb > 0) " · ${freedMb}MB dibebaskan" else ""
+            val usedPct = if (miAfter.totalMem > 0) ((miAfter.totalMem - miAfter.availMem) * 100 / miAfter.totalMem).toInt() else 0
+            val msg = buildString {
+                append("Memori $usedPct% terpakai")
+                if (recentPkgs.isNotEmpty()) append(" · Ditutup ${recentPkgs.size} app")
+                if (freedMb > 0) append(" · ${freedMb}MB dibebaskan")
             }
-            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            val tv = android.widget.TextView(this).apply {
+                text = msg
+                setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.win_text))
+                textSize = 14f
+                setPadding(dp(16), dp(10), dp(16), dp(10))
+                background = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_panel)
+            }
+            val popup = android.widget.PopupWindow(
+                tv,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                false
+            ).apply { isOutsideTouchable = true; elevation = dp(8).toFloat() }
+            tv.measure(android.view.View.MeasureSpec.UNSPECIFIED, android.view.View.MeasureSpec.UNSPECIFIED)
+            val yOff = -(binding.trayButton.height + tv.measuredHeight + dp(8))
+            popup.showAsDropDown(binding.trayButton, 0, yOff)
+            binding.root.postDelayed({ if (popup.isShowing) popup.dismiss() }, 10000)
         }, 500)
     }
 

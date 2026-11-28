@@ -90,6 +90,8 @@ class MainActivity : AppCompatActivity() {
         binding.searchButton.onFocusChangeListener = focusScale(1.1f)
         binding.settingsButton.setOnClickListener { openSettings() }
         binding.settingsButton.onFocusChangeListener = focusScale(1.1f)
+        binding.trayButton.setOnClickListener { showTrayMenu() }
+        binding.trayButton.onFocusChangeListener = focusScale(1.1f)
         binding.wifiButton.setOnClickListener { showWifiStatus() }
         binding.wifiButton.onFocusChangeListener = focusScale(1.1f)
         binding.volumeButton.setOnClickListener { toggleMute() }
@@ -554,6 +556,276 @@ class MainActivity : AppCompatActivity() {
             execAndRead(arrayOf("sh", "-c", cmd))?.let { return it }
         }
         return ""
+    }
+
+    private fun showTrayMenu() {
+        val view = layoutInflater.inflate(R.layout.popup_tray_menu, null)
+        val popup = android.widget.PopupWindow(
+            view,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            true
+        ).apply {
+            isOutsideTouchable = true
+            elevation = dp(8).toFloat()
+        }
+
+        fun bind(id: Int, action: () -> Unit) {
+            val b = view.findViewById<android.widget.ImageButton>(id)
+            b.setOnClickListener { popup.dismiss(); action() }
+            b.onFocusChangeListener = focusScale(1.1f)
+        }
+        bind(R.id.trayClean) { clearRecentAndCache() }
+        bind(R.id.trayRecents) { showRecentApps() }
+        bind(R.id.trayWeather) { showWeather() }
+        bind(R.id.traySettings) { openSettings() }
+
+        view.measure(
+            android.view.View.MeasureSpec.UNSPECIFIED,
+            android.view.View.MeasureSpec.UNSPECIFIED
+        )
+        val yOff = -(binding.trayButton.height + view.measuredHeight + dp(8))
+        popup.showAsDropDown(binding.trayButton, 0, yOff)
+        view.findViewById<View>(R.id.trayClean).post { view.findViewById<View>(R.id.trayClean).requestFocus() }
+    }
+
+    private fun showRecentApps() {
+        val apps = getRecentApps()
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            background = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_panel)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+        }
+        val title = android.widget.TextView(this).apply {
+            text = "Recent Apps"
+            setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.win_text))
+            textSize = 16f
+            setPadding(dp(8), dp(4), dp(8), dp(8))
+        }
+        container.addView(title)
+
+        val scroll = android.widget.ScrollView(this)
+        val list = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+        }
+        scroll.addView(list)
+        container.addView(scroll, android.widget.LinearLayout.LayoutParams(dp(360), dp(320)))
+
+        val popup = android.widget.PopupWindow(
+            container,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            true
+        ).apply {
+            isOutsideTouchable = true
+            elevation = dp(8).toFloat()
+        }
+
+        fun refreshList() {
+            list.removeAllViews()
+            val current = getRecentApps()
+            if (current.isEmpty()) {
+                val empty = android.widget.TextView(this).apply {
+                    text = "Tidak ada app terbaru"
+                    setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.win_text_dim))
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                }
+                list.addView(empty)
+            } else {
+                current.forEach { pkg ->
+                    val row = android.widget.LinearLayout(this).apply {
+                        orientation = android.widget.LinearLayout.HORIZONTAL
+                        gravity = android.view.Gravity.CENTER_VERTICAL
+                        setPadding(dp(8), dp(8), dp(8), dp(8))
+                        isFocusable = true
+                        isClickable = true
+                        background = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_taskbar_item)
+                    }
+                    val icon = android.widget.ImageView(this).apply {
+                        layoutParams = android.widget.LinearLayout.LayoutParams(dp(32), dp(32))
+                    }
+                    val label = android.widget.TextView(this).apply {
+                        layoutParams = android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                        setPadding(dp(10), 0, dp(10), 0)
+                        setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.win_text))
+                        textSize = 14f
+                        maxLines = 1
+                    }
+                    val close = android.widget.TextView(this).apply {
+                        text = "✕"
+                        textSize = 16f
+                        setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.win_text_secondary))
+                        setPadding(dp(8), dp(4), dp(8), dp(4))
+                        isFocusable = true
+                        isClickable = true
+                        background = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_taskbar_item)
+                    }
+                    runCatching {
+                        val ai = packageManager.getApplicationInfo(pkg, 0)
+                        icon.setImageDrawable(packageManager.getApplicationIcon(ai))
+                        label.text = packageManager.getApplicationLabel(ai).toString()
+                    }.onFailure {
+                        label.text = pkg
+                        icon.setImageResource(R.drawable.ic_apps)
+                    }
+                    val removeAction = {
+                        removeRecentApp(pkg)
+                        refreshList()
+                    }
+                    row.setOnClickListener { removeAction() }
+                    close.setOnClickListener { removeAction() }
+                    row.addView(icon)
+                    row.addView(label)
+                    row.addView(close)
+                    list.addView(row)
+                }
+            }
+        }
+
+        refreshList()
+        container.measure(
+            android.view.View.MeasureSpec.UNSPECIFIED,
+            android.view.View.MeasureSpec.UNSPECIFIED
+        )
+        val yOff = -(binding.trayButton.height + container.measuredHeight.coerceAtMost(dp(420)) + dp(8))
+        popup.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        popup.showAsDropDown(binding.trayButton, -dp(120), yOff)
+    }
+
+    private fun getRecentApps(): List<String> {
+        val myPkg = packageName
+        val pkgs = linkedSetOf<String>()
+        runCatching {
+            val out = runShellOutput("dumpsys activity recents | grep -o 'cmp=[^ /}]*' | head -20")
+            out.lineSequence().forEach { line ->
+                val pkg = line.substringAfter("cmp=").trim().substringBefore("/")
+                if (pkg.isNotBlank() && pkg != myPkg && !pkg.startsWith("android") && !pkg.startsWith("com.android.systemui")) {
+                    pkgs.add(pkg)
+                }
+            }
+        }
+        if (pkgs.isEmpty()) {
+            runCatching {
+                val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+                @Suppress("DEPRECATION")
+                val tasks = am.getRunningTasks(10)
+                tasks.forEach { t ->
+                    val pkg = t.topActivity?.packageName ?: return@forEach
+                    if (pkg != myPkg) pkgs.add(pkg)
+                }
+            }
+        }
+        return pkgs.toList().take(12)
+    }
+
+    private fun removeRecentApp(pkg: String) {
+        runShell("am force-stop $pkg")
+        runCatching {
+            val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+            am.appTasks.forEach { t ->
+                runCatching {
+                    if (t.taskInfo?.baseActivity?.packageName == pkg) t.finishAndRemoveTask()
+                }
+            }
+        }
+    }
+
+    private fun showWeather() {
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            background = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_panel)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+        val title = android.widget.TextView(this).apply {
+            text = "Cuaca"
+            setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.win_text))
+            textSize = 18f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+        val status = android.widget.TextView(this).apply {
+            text = "Memuat cuaca..."
+            setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.win_text_secondary))
+            textSize = 14f
+            setPadding(0, dp(8), 0, 0)
+        }
+        container.addView(title)
+        container.addView(status)
+
+        val popup = android.widget.PopupWindow(
+            container,
+            dp(420),
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            true
+        ).apply { isOutsideTouchable = true; elevation = dp(8).toFloat() }
+
+        container.measure(android.view.View.MeasureSpec.UNSPECIFIED, android.view.View.MeasureSpec.UNSPECIFIED)
+        val yOff = -(binding.trayButton.height + container.measuredHeight.coerceAtLeast(dp(100)) + dp(8))
+        popup.showAsDropDown(binding.trayButton, -dp(180), yOff)
+
+        Thread {
+            val result = runCatching { fetchWeatherText() }.getOrElse { "Gagal memuat cuaca: ${it.message}" }
+            runOnUiThread { if (popup.isShowing) status.text = result }
+        }.start()
+    }
+
+    private fun fetchWeatherText(): String {
+        val locJson = httpGet("https://ipwho.is/")
+        val loc = org.json.JSONObject(locJson)
+        if (!loc.optBoolean("success", false)) {
+            return "Gagal mendeteksi lokasi"
+        }
+        val city = loc.optString("city", "Lokasi")
+        val lat = loc.optDouble("latitude")
+        val lon = loc.optDouble("longitude")
+        val url = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
+            "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m" +
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=3"
+        val w = org.json.JSONObject(httpGet(url))
+        val cur = w.getJSONObject("current")
+        val temp = cur.optDouble("temperature_2m")
+        val feels = cur.optDouble("apparent_temperature")
+        val hum = cur.optInt("relative_humidity_2m")
+        val wind = cur.optDouble("wind_speed_10m")
+        val code = cur.optInt("weather_code")
+        val daily = w.getJSONObject("daily")
+        val times = daily.getJSONArray("time")
+        val maxArr = daily.getJSONArray("temperature_2m_max")
+        val minArr = daily.getJSONArray("temperature_2m_min")
+        val codeArr = daily.getJSONArray("weather_code")
+        val sb = StringBuilder()
+        sb.append("$city\n")
+        sb.append("${temp.toInt()}°C, ${weatherDesc(code)}\n")
+        sb.append("Terasa ${feels.toInt()}°C • Kelembapan ${hum}% • Angin ${wind.toInt()} km/h\n")
+        for (i in 0 until minOf(times.length(), 3)) {
+            val d = times.optString(i)
+            val mx = maxArr.optDouble(i).toInt()
+            val mn = minArr.optDouble(i).toInt()
+            val dc = codeArr.optInt(i)
+            sb.append("\n$d: ${mn}°/${mx}°C ${weatherDesc(dc)}")
+        }
+        return sb.toString()
+    }
+
+    private fun httpGet(urlStr: String): String {
+        val conn = java.net.URL(urlStr).openConnection() as java.net.HttpURLConnection
+        conn.connectTimeout = 7000
+        conn.readTimeout = 7000
+        conn.setRequestProperty("User-Agent", "Win11TVLauncher/1.0")
+        return conn.inputStream.bufferedReader().readText()
+    }
+
+    private fun weatherDesc(code: Int): String = when (code) {
+        0 -> "Cerah"
+        1 -> "Cerah berawan"
+        2 -> "Berawan sebagian"
+        3 -> "Mendung"
+        45, 48 -> "Berkabut"
+        51, 53, 55, 56, 57 -> "Gerimis"
+        61, 63, 65, 66, 67 -> "Hujan"
+        71, 73, 75, 77 -> "Salju"
+        80, 81, 82 -> "Hujan deras"
+        95, 96, 99 -> "Badai petir"
+        else -> "Cuaca tidak diketahui"
     }
 
     private fun showWifiStatus() {

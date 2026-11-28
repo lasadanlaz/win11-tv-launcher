@@ -25,7 +25,8 @@ class TaskbarAppAdapter(
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val item = items[position]
-        holder.icon.setImageDrawable(item.icon)
+        val sizePx = (36f * holder.icon.resources.displayMetrics.density).toInt()
+        holder.icon.setImageDrawable(CircularIconFactory.get(holder.icon.context, item, sizePx))
         holder.root.contentDescription = item.label
         holder.root.setOnClickListener { onClick(item) }
         holder.root.setOnLongClickListener { onLongClick?.invoke(item) ?: false }

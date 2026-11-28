@@ -38,6 +38,7 @@ object AppOptionsDialog {
         val padH = (14 * density).toInt()
         val padV = (10 * density).toInt()
         val marginV = (1 * density).toInt()
+        var ready = false
 
         options.forEachIndexed { index, option ->
             val item = TextView(context).apply {
@@ -46,6 +47,7 @@ object AppOptionsDialog {
                 setTextColor(ContextCompat.getColor(context, R.color.win_text))
                 setPadding(padH, padV, padH, padV)
                 isFocusable = true
+                isFocusableInTouchMode = true
                 isClickable = true
                 background = context.getDrawable(R.drawable.bg_context_menu_item)
                 layoutParams = LinearLayout.LayoutParams(
@@ -56,19 +58,9 @@ object AppOptionsDialog {
                     bottomMargin = marginV
                 }
                 setOnClickListener {
+                    if (!ready) return@setOnClickListener
                     dialog.dismiss()
                     option.action()
-                }
-                setOnKeyListener { _, keyCode, event ->
-                    if (event.action == KeyEvent.ACTION_DOWN &&
-                        (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)
-                    ) {
-                        dialog.dismiss()
-                        option.action()
-                        true
-                    } else {
-                        false
-                    }
                 }
             }
             itemsContainer.addView(item)
@@ -78,7 +70,7 @@ object AppOptionsDialog {
         }
 
         dialog.show()
-        // Ensure first item gets focus after show for D-pad
+        itemsContainer.postDelayed({ ready = true }, 350)
         itemsContainer.getChildAt(0)?.post {
             itemsContainer.getChildAt(0)?.requestFocus()
         }

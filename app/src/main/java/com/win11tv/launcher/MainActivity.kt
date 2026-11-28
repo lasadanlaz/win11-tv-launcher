@@ -22,6 +22,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pinnedAdapter: AppGridAdapter
     private lateinit var taskbarAdapter: TaskbarAppAdapter
     private lateinit var prefs: LauncherPrefs
+    private var movingAppKey: String? = null
     private val clockHandler = Handler(Looper.getMainLooper())
     private val clockTick = object : Runnable {
         override fun run() {
@@ -128,17 +129,15 @@ class MainActivity : AppCompatActivity() {
         val isHidden = prefs.isHidden(key)
         val options = mutableListOf<AppOptionsDialog.Option>()
 
-        options += AppOptionsDialog.Option(if (isPinned) "Unpin dari Start" else "Pin ke Start") {
-            prefs.togglePin(key)
-            loadApps()
-        }
-
+        options += AppOptionsDialog.Option("Info app") { openAppInfo(app) }
         if (isPinned) {
-            options += AppOptionsDialog.Option("Pindah kiri") { prefs.movePinned(key, -1); loadApps() }
-            options += AppOptionsDialog.Option("Pindah kanan") { prefs.movePinned(key, 1); loadApps() }
+            options += AppOptionsDialog.Option("Pindah app") { enterMoveMode(app) }
+        } else {
+            options += AppOptionsDialog.Option("Pin ke Start") {
+                prefs.togglePin(key)
+                loadApps()
+            }
         }
-
-        options += AppOptionsDialog.Option("Ubah icon") { showIconPicker(app) }
         options += AppOptionsDialog.Option(if (isHidden) "Tampilkan app" else "Sembunyikan app") {
             prefs.toggleHidden(key); loadApps()
         }
@@ -146,6 +145,44 @@ class MainActivity : AppCompatActivity() {
         options += AppOptionsDialog.Option("Batal") { }
 
         AppOptionsDialog.show(this, app.label, options)
+    }
+
+    private fun openAppInfo(app: AppItem) {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = android.net.Uri.parse("package:${app.packageName}")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { startActivity(intent) }.onFailure {
+            Toast.makeText(this, "Tidak bisa membuka info app", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun enterMoveMode(app: AppItem) {
+        val key = prefs.appKey(app)
+        if (!prefs.isPinned(key)) return
+        movingAppKey = key
+        Toast.makeText(this, "Mode pindah: Kiri/Kanan geser, OK/Back selesai", Toast.LENGTH_SHORT).show()
+        if (binding.startMenuOverlay.visibility != View.VISIBLE) {
+            showStartMenu()
+        }
+        binding.startMenuCard.post { focusPinnedApp(key) }
+    }
+
+    private fun exitMoveMode() {
+        if (movingAppKey == null) return
+        movingAppKey = null
+        Toast.makeText(this, "Posisi app disimpan", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun focusPinnedApp(key: String) {
+        val pinnedKeys = prefs.getPinned()
+        val idx = pinnedKeys.indexOf(key)
+        if (idx >= 0) {
+            binding.pinnedApps.scrollToPosition(idx)
+            binding.pinnedApps.post {
+                binding.pinnedApps.findViewHolderForAdapterPosition(idx)?.itemView?.requestFocus()
+            }
+        }
     }
 
     private fun showIconPicker(app: AppItem) {
@@ -185,6 +222,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun hideStartMenu() {
         if (binding.startMenuOverlay.visibility != View.VISIBLE) return
+        movingAppKey = null
         binding.startMenuCard.animate().alpha(0f).translationY(40f).setDuration(140).withEndAction {
             binding.startMenuOverlay.visibility = View.GONE
             binding.startButton.requestFocus()
@@ -240,6 +278,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        val moveKey = movingAppKey
+        if (moveKey != null) {
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> {
+                    prefs.movePinned(moveKey, -1); loadApps(); focusPinnedApp(moveKey); return true
+                }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    prefs.movePinned(moveKey, 1); loadApps(); focusPinnedApp(moveKey); return true
+                }
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                    exitMoveMode(); return true
+                }
+                KeyEvent.KEYCODE_BACK -> {
+                    exitMoveMode(); return true
+                }
+            }
+        }
         if (keyCode == KeyEvent.KEYCODE_BACK && binding.startMenuOverlay.visibility == View.VISIBLE) {
             hideStartMenu()
             return true
@@ -252,6 +307,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onBackPressed() {
+        if (movingAppKey != null) {
+            exitMoveMode()
+            return
+        }
         if (binding.startMenuOverlay.visibility == View.VISIBLE) {
             hideStartMenu()
         }

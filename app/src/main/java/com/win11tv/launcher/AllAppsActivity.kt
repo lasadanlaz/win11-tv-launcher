@@ -90,10 +90,18 @@ class AllAppsActivity : AppCompatActivity() {
         val isHidden = prefs.isHidden(key)
         val options = mutableListOf<AppOptionsDialog.Option>()
 
+        options += AppOptionsDialog.Option("Info app") {
+            val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:${app.packageName}")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching { startActivity(intent) }.onFailure {
+                Toast.makeText(this, "Tidak bisa membuka info app", Toast.LENGTH_SHORT).show()
+            }
+        }
         options += AppOptionsDialog.Option(if (isPinned) "Unpin dari Start" else "Pin ke Start") {
             prefs.togglePin(key); load()
         }
-        options += AppOptionsDialog.Option("Ubah icon") { showIconPicker(app) }
         options += AppOptionsDialog.Option(if (isHidden) "Tampilkan app" else "Sembunyikan app") {
             prefs.toggleHidden(key); load()
         }

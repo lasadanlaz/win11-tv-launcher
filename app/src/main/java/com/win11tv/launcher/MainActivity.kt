@@ -25,6 +25,9 @@ class MainActivity : AppCompatActivity() {
     private var movingAppKey: String? = null
     private var movingFromTaskbar: Boolean = false
     private var adjustingTaskbar = false
+    @Volatile private var cachedAllApps: List<AppItem>? = null
+    private var loadAppsGeneration: Int = 0
+    private var lastAppsLoadMs: Long = 0L
     private var userMenuDialog: android.app.Dialog? = null
     private val pickUserImage = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
@@ -55,7 +58,6 @@ class MainActivity : AppCompatActivity() {
 
         setupTaskbar()
         setupStartMenu()
-        loadApps()
         updateClock()
         updateUserProfileUi()
         updateVolumeIcon()
@@ -66,7 +68,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         clockHandler.removeCallbacks(clockTick)
         clockHandler.post(clockTick)
-        loadApps()
+        loadApps(forceReload = true)
         updateUserProfileUi()
         updateVolumeIcon()
         runCatching {
@@ -135,15 +137,40 @@ class MainActivity : AppCompatActivity() {
         binding.searchBox.setOnClickListener { openSearch() }
     }
 
-    private fun loadApps() {
-        val all = AppRepository.loadAllApps(this).map { applyIconOverride(it) }
-        val byKey = all.associateBy { prefs.appKey(it) }
-        prefs.ensurePinnedDefaults(all.map { prefs.appKey(it) })
+    private fun loadApps(forceReload: Boolean = false, onDone: (() -> Unit)? = null) {
+        val cached = cachedAllApps
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (cached != null && (!forceReload || now - lastAppsLoadMs < 30_000L)) {
+            refreshAppsUi(cached, onDone)
+            return
+        }
+        val gen = ++loadAppsGeneration
+        Thread {
+            val all = runCatching { AppRepository.loadAllApps(applicationContext) }.getOrElse { emptyList() }
+            if (gen != loadAppsGeneration || isDestroyed || isFinishing) return@Thread
+            cachedAllApps = all
+            lastAppsLoadMs = android.os.SystemClock.elapsedRealtime()
+            runOnUiThread {
+                if (gen != loadAppsGeneration || isDestroyed || isFinishing) return@runOnUiThread
+                refreshAppsUi(all, onDone)
+            }
+        }.start()
+    }
+
+    private fun refreshAppsUi(onDone: (() -> Unit)? = null) {
+        val cached = cachedAllApps ?: run { loadApps(onDone = onDone); return }
+        refreshAppsUi(cached, onDone)
+    }
+
+    private fun refreshAppsUi(all: List<AppItem>, onDone: (() -> Unit)? = null) {
+        val mapped = all.map { applyIconOverride(it) }
+        val byKey = mapped.associateBy { prefs.appKey(it) }
+        prefs.ensurePinnedDefaults(mapped.map { prefs.appKey(it) })
 
         val pinnedKeys = prefs.getPinned().filter { byKey.containsKey(it) }
         val pinnedSet = pinnedKeys.toSet()
         val pinnedApps = pinnedKeys.mapNotNull { byKey[it] }
-        val otherApps = all.filter { !pinnedSet.contains(prefs.appKey(it)) }
+        val otherApps = mapped.filter { !pinnedSet.contains(prefs.appKey(it)) }
         val ordered = pinnedApps + otherApps
 
         val taskbarApps = pinnedApps.filter { !prefs.isHidden(prefs.appKey(it)) }.take(8)
@@ -151,6 +178,7 @@ class MainActivity : AppCompatActivity() {
         pinnedAdapter.update(ordered)
         taskbarAdapter.update(taskbarApps)
         binding.pinnedEmpty.visibility = if (ordered.isEmpty()) View.VISIBLE else View.GONE
+        onDone?.invoke()
     }
 
     private fun applyIconOverride(app: AppItem): AppItem {
@@ -176,7 +204,7 @@ class MainActivity : AppCompatActivity() {
         options += AppOptionsDialog.Option("Info app") { openAppInfo(app) }
         options += AppOptionsDialog.Option(if (isPinned) "Unpin" else "Pin") {
             prefs.togglePin(key)
-            loadApps()
+            refreshAppsUi()
         }
         options += AppOptionsDialog.Option("Uninstall") { uninstallApp(app) }
         options += AppOptionsDialog.Option("Close") { }
@@ -255,7 +283,7 @@ class MainActivity : AppCompatActivity() {
         val options = labels.mapIndexed { index, label ->
             AppOptionsDialog.Option(label) {
                 prefs.setIconOverride(key, values[index])
-                loadApps()
+                refreshAppsUi()
             }
         }
         AppOptionsDialog.show(this, "Ubah icon: ${app.label}", options)
@@ -1164,10 +1192,10 @@ class MainActivity : AppCompatActivity() {
         if (moveKey != null) {
             when (keyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> {
-                    prefs.movePinned(moveKey, -1); loadApps(); focusMovingApp(moveKey); return true
+                    prefs.movePinned(moveKey, -1); refreshAppsUi { focusMovingApp(moveKey) }; return true
                 }
                 KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                    prefs.movePinned(moveKey, 1); loadApps(); focusMovingApp(moveKey); return true
+                    prefs.movePinned(moveKey, 1); refreshAppsUi { focusMovingApp(moveKey) }; return true
                 }
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                     exitMoveMode(); return true

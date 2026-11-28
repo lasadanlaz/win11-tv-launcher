@@ -62,6 +62,7 @@ class MainActivity : AppCompatActivity() {
         updateUserProfileUi()
         updateVolumeIcon()
         applyTaskbarPosition()
+        binding.root.post { binding.root.setBackgroundResource(R.drawable.bg_desktop) }
     }
 
     override fun onResume() {

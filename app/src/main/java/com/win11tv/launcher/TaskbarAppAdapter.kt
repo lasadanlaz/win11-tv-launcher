@@ -30,8 +30,8 @@ class TaskbarAppAdapter(
         holder.root.setOnClickListener { onClick(item) }
         holder.root.setOnLongClickListener { onLongClick?.invoke(item) ?: false }
         holder.root.onFocusChangeListener = View.OnFocusChangeListener { v, hasFocus ->
-            v.animate().scaleX(if (hasFocus) 1.15f else 1f)
-                .scaleY(if (hasFocus) 1.15f else 1f)
+            holder.icon.animate().scaleX(if (hasFocus) 1.25f else 1f)
+                .scaleY(if (hasFocus) 1.25f else 1f)
                 .setDuration(120).start()
             v.isSelected = hasFocus
         }

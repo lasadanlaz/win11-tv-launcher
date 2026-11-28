@@ -103,7 +103,7 @@ class MainActivity : AppCompatActivity() {
         val ordered = pinnedApps + otherApps
 
         pinnedAdapter.update(ordered)
-        taskbarAdapter.update(pinnedApps.take(6))
+        taskbarAdapter.update(pinnedApps.take(8))
         binding.pinnedEmpty.visibility = if (ordered.isEmpty()) View.VISIBLE else View.GONE
     }
 

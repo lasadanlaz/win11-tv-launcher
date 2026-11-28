@@ -4,6 +4,8 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">#CC1C2230</item>
         <item name="android:windowFullscreen">true</item>
+        <item name="android:fontFamily">@font/selawik</item>
+        <item name="fontFamily">@font/selawik</item>
         <item name="colorPrimary">@color/win_accent</item>
         <item name="colorPrimaryVariant">@color/win_accent</item>
         <item name="colorOnPrimary">@color/win_text</item>

@@ -455,38 +455,85 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getChipsetName(): String {
-        return runCatching {
-            val fromProp = listOf("ro.soc.model", "ro.board.platform", "ro.hardware")
-                .firstNotNullOfOrNull { key ->
-                    runCatching {
-                        val c = Class.forName("android.os.SystemProperties")
-                        val m = c.getMethod("get", String::class.java, String::class.java)
-                        (m.invoke(null, key, "") as? String)?.takeIf { it.isNotBlank() }
-                    }.getOrNull()
-                }
-            fromProp ?: android.os.Build.HARDWARE
-        }.getOrElse { android.os.Build.HARDWARE }
+        val props = listOf("ro.soc.model", "ro.soc.manufacturer", "ro.board.platform", "ro.hardware", "ro.chipname")
+            .mapNotNull { key -> getSystemProp(key)?.takeIf { it.isNotBlank() } }
+        val cpuHardware = runCatching {
+            java.io.File("/proc/cpuinfo").readLines()
+                .firstOrNull { it.startsWith("Hardware", ignoreCase = true) }
+                ?.substringAfter(":")?.trim()?.takeIf { it.isNotBlank() }
+        }.getOrNull()
+        val parts = (props + listOfNotNull(cpuHardware)).distinct()
+        return parts.joinToString(" / ").ifBlank { android.os.Build.HARDWARE }
     }
 
     private fun getWifiName(): String {
-        return runCatching {
+        val fromApi = runCatching {
             val wm = applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager
-            val info = wm.connectionInfo
-            val ssid = info?.ssid?.replace("\"", "") ?: ""
-            if (ssid.isBlank() || ssid == "<unknown ssid>") "Tidak terhubung / tidak diketahui" else ssid
-        }.getOrElse { "Tidak diketahui" }
+            val ssid = wm.connectionInfo?.ssid?.replace("\"", "")?.trim().orEmpty()
+            ssid.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
+        }.getOrNull()
+        if (fromApi != null) return fromApi
+
+        val fromShell = runShellOutput(
+            "dumpsys wifi | grep -m1 'SSID:'",
+            "cmd wifi status | grep -m1 SSID"
+        )
+        val parsed = fromShell.lineSequence().mapNotNull { line ->
+            Regex("SSID[:=]\\s*\"?([^,\"\\n]+)\"?").find(line)?.groupValues?.getOrNull(1)?.trim()
+        }.firstOrNull { it.isNotBlank() && it != "<unknown ssid>" }
+        return parsed ?: "Tidak terhubung / tidak diketahui"
     }
 
     private fun getLocalIp(): String {
-        return runCatching {
+        val fromApi = runCatching {
             val wm = applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager
             val ipInt = wm.connectionInfo?.ipAddress ?: 0
-            if (ipInt == 0) return@runCatching "Tidak tersedia"
-            String.format(
+            if (ipInt == 0) null else String.format(
                 java.util.Locale.US, "%d.%d.%d.%d",
                 ipInt and 0xff, (ipInt shr 8) and 0xff, (ipInt shr 16) and 0xff, (ipInt shr 24) and 0xff
             )
-        }.getOrElse { "Tidak tersedia" }
+        }.getOrNull()
+        if (fromApi != null) return fromApi
+
+        val fromShell = runShellOutput("ip -4 addr show wlan0", "ip -4 addr show")
+        val ip = Regex("\\binet\\s+(\\d+\\.\\d+\\.\\d+\\.\\d+)").find(fromShell)?.groupValues?.getOrNull(1)
+        return ip ?: "Tidak tersedia"
+    }
+
+    private fun getSystemProp(key: String): String? {
+        return runCatching {
+            val c = Class.forName("android.os.SystemProperties")
+            val m = c.getMethod("get", String::class.java, String::class.java)
+            (m.invoke(null, key, "") as? String)?.takeIf { it.isNotBlank() }
+        }.getOrNull() ?: runShellOutput("getprop $key").lineSequence().firstOrNull()?.trim()?.takeIf { it.isNotBlank() }
+    }
+
+    private fun runShellOutput(vararg commands: String): String {
+        fun execAndRead(args: Array<String>): String? = runCatching {
+            val proc = Runtime.getRuntime().exec(args)
+            val reader = proc.inputStream.bufferedReader()
+            val sb = StringBuilder()
+            val deadline = System.currentTimeMillis() + 2000
+            while (System.currentTimeMillis() < deadline) {
+                while (reader.ready()) {
+                    val line = reader.readLine() ?: break
+                    sb.appendLine(line)
+                }
+                try { proc.exitValue(); break } catch (_: IllegalThreadStateException) {
+                    Thread.sleep(50)
+                }
+            }
+            runCatching { proc.destroy() }
+            sb.toString().trim().takeIf { it.isNotBlank() }
+        }.getOrNull()
+
+        for (cmd in commands) {
+            execAndRead(arrayOf("su", "-c", cmd))?.let { return it }
+        }
+        for (cmd in commands) {
+            execAndRead(arrayOf("sh", "-c", cmd))?.let { return it }
+        }
+        return ""
     }
 
     private fun showPowerOptions() {

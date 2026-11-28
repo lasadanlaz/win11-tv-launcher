@@ -1035,13 +1035,29 @@ class MainActivity : AppCompatActivity() {
     private fun applySystemWallpaper(force: Boolean) {
         Thread {
             val ok = runCatching {
-                val bmp = android.graphics.BitmapFactory.decodeResource(resources, R.drawable.win11_dark_grey)
+                val dm = resources.displayMetrics
+                val screenW = dm.widthPixels
+                val screenH = dm.heightPixels
+                val side = maxOf(screenW, screenH)
+                val out = android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888)
+                val canvas = android.graphics.Canvas(out)
+                canvas.drawColor(android.graphics.Color.BLACK)
+                val src = android.graphics.BitmapFactory.decodeResource(resources, R.drawable.win11_dark_grey)
                     ?: return@runCatching false
+                val left = (side - screenW) / 2
+                val top = (side - screenH) / 2
+                val dst = android.graphics.Rect(left, top, left + screenW, top + screenH)
+                canvas.drawBitmap(
+                    src, null, dst,
+                    android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+                )
+                canvas.drawRect(dst, android.graphics.Paint().apply { color = 0x22000000 })
+                src.recycle()
                 val wm = android.app.WallpaperManager.getInstance(applicationContext)
                 if (android.os.Build.VERSION.SDK_INT >= 24) {
-                    wm.setBitmap(bmp, null, true, android.app.WallpaperManager.FLAG_SYSTEM)
+                    wm.setBitmap(out, null, true, android.app.WallpaperManager.FLAG_SYSTEM)
                 } else {
-                    wm.setBitmap(bmp)
+                    wm.setBitmap(out)
                 }
                 true
             }.getOrElse { false }

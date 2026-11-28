@@ -40,5 +40,5 @@
         android:maxLines="1"
         android:textColor="@color/win_text"
         android:textSize="10sp"
-        android:visibility="gone" />
+        android:visibility="visible" />
 </LinearLayout>

@@ -33,13 +33,12 @@ class AppGridAdapter(
         holder.icon.scaleX = 1f
         holder.icon.scaleY = 1f
         holder.label.text = item.label
-        holder.label.visibility = View.GONE
+        holder.label.visibility = View.VISIBLE
         holder.root.setOnClickListener { onClick(item) }
         holder.root.setOnLongClickListener { onLongClick?.invoke(item) ?: false }
         holder.root.onFocusChangeListener = View.OnFocusChangeListener { v, hasFocus ->
             val scale = if (hasFocus) 1.25f else 1f
             holder.icon.animate().scaleX(scale).scaleY(scale).setDuration(120).start()
-            holder.label.visibility = if (hasFocus) View.VISIBLE else View.GONE
             v.isSelected = hasFocus
         }
     }

@@ -915,6 +915,14 @@ class MainActivity : AppCompatActivity() {
     )
 
     private fun fetchBmkgWeather(): BmkgWeather {
+        return runCatching { fetchBmkgWeatherDirect() }.getOrElse { e1 ->
+            runCatching { fetchBmkgWeatherMirror() }.getOrElse { e2 ->
+                BmkgWeather(error = "${e1.message} | mirror: ${e2.message}")
+            }
+        }
+    }
+
+    private fun fetchBmkgWeatherDirect(): BmkgWeather {
         val json = httpGet("https://api.bmkg.go.id/publik/prakiraan-cuaca?adm4=33.29.08.2013")
         val root = org.json.JSONObject(json)
         val dataArr = root.getJSONArray("data")
@@ -966,6 +974,61 @@ class MainActivity : AppCompatActivity() {
             code = cur.optInt("weather"),
             humidity = "${cur.optInt("hu")}%",
             wind = "${cur.optDouble("ws", 0.0).toInt()} km/j • ${cur.optString("wd")}",
+            hours = hours
+        )
+    }
+
+    private fun fetchBmkgWeatherMirror(): BmkgWeather {
+        val json = httpGet("https://bmkg-api.dhanypedia.com/v1/weather/33.29.08.2013")
+        val root = org.json.JSONObject(json)
+        val data = root.getJSONObject("data")
+        val loc = data.optJSONObject("location") ?: org.json.JSONObject()
+        val locName = listOf(loc.optString("village"), loc.optString("subdistrict"), loc.optString("district"))
+            .filter { it.isNotBlank() }.joinToString(", ")
+        val forecast = data.getJSONArray("forecast")
+        val all = mutableListOf<org.json.JSONObject>()
+        for (i in 0 until forecast.length()) {
+            val entries = forecast.getJSONObject(i).optJSONArray("entries") ?: continue
+            for (j in 0 until entries.length()) all.add(entries.getJSONObject(j))
+        }
+        if (all.isEmpty()) return BmkgWeather(location = locName.ifBlank { "Siasem, Wanasari · Brebes" }, error = "Data cuaca kosong")
+
+        val now = System.currentTimeMillis()
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+        fmt.timeZone = java.util.TimeZone.getTimeZone("UTC")
+        var cur = all.first()
+        var best = Long.MAX_VALUE
+        for (item in all) {
+            val dt = item.optString("utc_datetime", item.optString("datetime"))
+            val ms = runCatching { fmt.parse(dt.replace('T', ' ').removeSuffix("Z").trim())?.time ?: Long.MAX_VALUE }.getOrDefault(Long.MAX_VALUE)
+            val diff = kotlin.math.abs(ms - now)
+            if (diff < best) { best = diff; cur = item }
+        }
+
+        val localFmtIn = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+        val localFmtOut = java.text.SimpleDateFormat("EEE, dd MMM HH.mm", java.util.Locale("id", "ID"))
+        val hourFmt = java.text.SimpleDateFormat("HH.mm", java.util.Locale("id", "ID"))
+        val curLocal = cur.optString("local_datetime", "")
+        val updated = runCatching { localFmtOut.format(localFmtIn.parse(curLocal.replace('T', ' '))!!) + " WIB" }.getOrDefault(curLocal)
+
+        val hours = all.filter { item ->
+            val dt = item.optString("utc_datetime", item.optString("datetime"))
+            val ms = runCatching { fmt.parse(dt.replace('T', ' ').removeSuffix("Z").trim())?.time ?: 0L }.getOrDefault(0L)
+            ms >= now - 3_600_000L
+        }.take(8).map { item ->
+            val lt = item.optString("local_datetime", "")
+            val h = runCatching { hourFmt.format(localFmtIn.parse(lt.replace('T', ' '))!!) }.getOrDefault("")
+            BmkgHour(h, item.optInt("temperature_c", item.optInt("t")), item.optString("weather", item.optString("weather_desc")), item.optInt("weather_code", item.optInt("weather")))
+        }
+
+        return BmkgWeather(
+            location = locName.ifBlank { "Siasem, Wanasari · Brebes" },
+            updated = updated,
+            temp = cur.optInt("temperature_c", cur.optInt("t")),
+            desc = cur.optString("weather", cur.optString("weather_desc")),
+            code = cur.optInt("weather_code", cur.optInt("weather")),
+            humidity = "${cur.optInt("humidity_pct", cur.optInt("hu"))}%",
+            wind = "${cur.optDouble("wind_speed_kmh", cur.optDouble("ws", 0.0)).toInt()} km/j • ${cur.optString("wind_direction", cur.optString("wd"))}",
             hours = hours
         )
     }

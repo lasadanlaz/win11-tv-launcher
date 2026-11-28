@@ -131,31 +131,20 @@ class MainActivity : AppCompatActivity() {
         val options = mutableListOf<AppOptionsDialog.Option>()
 
         options += AppOptionsDialog.Option("Info app") { openAppInfo(app) }
-        if (isPinned) {
-            options += AppOptionsDialog.Option("Pindah app") { enterMoveMode(app) }
-        } else {
-            options += AppOptionsDialog.Option("Pin ke Start") {
-                prefs.togglePin(key)
-                loadApps()
-            }
+        options += AppOptionsDialog.Option(if (isPinned) "Unpin" else "Pin") {
+            prefs.togglePin(key)
+            loadApps()
         }
         options += AppOptionsDialog.Option("Uninstall") { uninstallApp(app) }
-        options += AppOptionsDialog.Option("Batal") { }
+        options += AppOptionsDialog.Option("Close") { }
 
         AppOptionsDialog.show(this, app.label, options)
     }
 
     private fun showTaskbarAppOptions(app: AppItem) {
-        val key = prefs.appKey(app)
-        val isHidden = prefs.isHidden(key)
         val options = mutableListOf<AppOptionsDialog.Option>()
 
-        options += AppOptionsDialog.Option("Info app") { openAppInfo(app) }
         options += AppOptionsDialog.Option("Move") { enterMoveMode(app, fromTaskbar = true) }
-        options += AppOptionsDialog.Option(if (isHidden) "Tampilkan" else "Sembunyikan") {
-            prefs.toggleHidden(key)
-            loadApps()
-        }
         options += AppOptionsDialog.Option("Ganti icon") { showIconPicker(app) }
         options += AppOptionsDialog.Option("Close") { }
 

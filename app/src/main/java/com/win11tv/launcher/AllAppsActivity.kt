@@ -87,7 +87,6 @@ class AllAppsActivity : AppCompatActivity() {
     private fun showAppOptions(app: AppItem) {
         val key = prefs.appKey(app)
         val isPinned = prefs.isPinned(key)
-        val isHidden = prefs.isHidden(key)
         val options = mutableListOf<AppOptionsDialog.Option>()
 
         options += AppOptionsDialog.Option("Info app") {
@@ -99,11 +98,8 @@ class AllAppsActivity : AppCompatActivity() {
                 Toast.makeText(this, "Tidak bisa membuka info app", Toast.LENGTH_SHORT).show()
             }
         }
-        options += AppOptionsDialog.Option(if (isPinned) "Unpin dari Start" else "Pin ke Start") {
+        options += AppOptionsDialog.Option(if (isPinned) "Unpin" else "Pin") {
             prefs.togglePin(key); load()
-        }
-        options += AppOptionsDialog.Option(if (isHidden) "Tampilkan app" else "Sembunyikan app") {
-            prefs.toggleHidden(key); load()
         }
         options += AppOptionsDialog.Option("Uninstall") {
             val intent = Intent(Intent.ACTION_DELETE).apply {
@@ -114,7 +110,7 @@ class AllAppsActivity : AppCompatActivity() {
                 Toast.makeText(this, "Tidak bisa uninstall ${app.label}", Toast.LENGTH_SHORT).show()
             }
         }
-        options += AppOptionsDialog.Option("Batal") { }
+        options += AppOptionsDialog.Option("Close") { }
 
         AppOptionsDialog.show(this, app.label, options)
     }

@@ -51,7 +51,14 @@ class LauncherPrefs(context: Context) {
 
     fun ensurePinnedDefaults(allKeys: List<String>) {
         if (prefs.contains("pinned_apps")) return
-        setPinned(allKeys.take(12))
+        val preferred = listOf(
+            "com.uwu.animex.tv/com.uwu.animex.MainActivity",
+            "bin.mt.plus.canary/bin.mt.plus.MainLightIcon",
+            "com.android.vending/com.google.android.finsky.tvmainactivity.TvMainActivity",
+            "com.google.android.youtube.tv/com.google.android.apps.youtube.tv.activity.ShellActivity"
+        )
+        val pinned = preferred.filter { allKeys.contains(it) }
+        setPinned(pinned)
     }
 
     private fun getStringList(key: String): MutableList<String> {

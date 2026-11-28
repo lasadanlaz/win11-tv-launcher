@@ -10,7 +10,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
-import kotlin.math.max
+import kotlin.math.min
 
 object CircularIconFactory {
 
@@ -95,7 +95,7 @@ object CircularIconFactory {
 
         val contentW = (maxX - minX + 1).toFloat()
         val contentH = (maxY - minY + 1).toFloat()
-        val scale = size / max(contentW, contentH)
+        val scale = size / min(contentW, contentH)
         val dstW = contentW * scale
         val dstH = contentH * scale
         val left = (size - dstW) / 2f

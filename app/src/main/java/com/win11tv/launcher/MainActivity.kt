@@ -1059,7 +1059,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun httpGet(urlStr: String): String {
         return runCatching { httpGetOnce(urlStr) }.getOrElse { e1 ->
-            runCatching { httpGetIpv4(urlStr) }.getOrElse { throw e1 }
+            runCatching { httpGetIpv4(urlStr) }.getOrElse { e2 ->
+                throw java.io.IOException("${e1.message} | ipv4: ${e2.message}")
+            }
         }
     }
 

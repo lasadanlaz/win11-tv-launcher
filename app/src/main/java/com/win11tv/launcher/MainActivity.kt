@@ -1066,9 +1066,20 @@ class MainActivity : AppCompatActivity() {
                 ).apply { isOutsideTouchable = true; elevation = dp(8).toFloat() }
                 tv.measure(android.view.View.MeasureSpec.UNSPECIFIED, android.view.View.MeasureSpec.UNSPECIFIED)
                 val anchor = binding.trayButton
-                val yOff = -(anchor.height + tv.measuredHeight + dp(8))
-                runCatching { popup.showAsDropDown(anchor, 0, yOff) }
-                binding.root.postDelayed({ if (popup.isShowing) popup.dismiss() }, 10000)
+                val shown = runCatching {
+                    if (!anchor.isAttachedToWindow) return@runCatching false
+                    val loc = IntArray(2)
+                    anchor.getLocationOnScreen(loc)
+                    val x = (loc[0] + anchor.width / 2 - tv.measuredWidth / 2).coerceAtLeast(dp(8))
+                    val y = (loc[1] - tv.measuredHeight - dp(8)).coerceAtLeast(dp(8))
+                    popup.showAtLocation(binding.root, android.view.Gravity.NO_GRAVITY, x, y)
+                    true
+                }.getOrDefault(false)
+                if (!shown) {
+                    Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+                } else {
+                    binding.root.postDelayed({ if (popup.isShowing) popup.dismiss() }, 10000)
+                }
             }, 500)
         }.start()
     }

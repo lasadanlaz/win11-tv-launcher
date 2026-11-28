@@ -95,7 +95,7 @@ object CircularIconFactory {
 
         val contentW = (maxX - minX + 1).toFloat()
         val contentH = (maxY - minY + 1).toFloat()
-        val scale = (size * 0.85f) / max(contentW, contentH)
+        val scale = size / max(contentW, contentH)
         val dstW = contentW * scale
         val dstH = contentH * scale
         val left = (size - dstW) / 2f

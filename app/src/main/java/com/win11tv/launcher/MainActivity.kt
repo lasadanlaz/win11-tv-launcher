@@ -963,7 +963,7 @@ class MainActivity : AppCompatActivity() {
             AppOptionsDialog.Option("Shutdown") { doShutdown() },
             AppOptionsDialog.Option("Reboot") { doReboot() },
             AppOptionsDialog.Option("Sleep") { doSleep() },
-            AppOptionsDialog.Option("Clear app recent & cache") { clearRecentAndCache() },
+            AppOptionsDialog.Option("Bersihkan recent app") { clearRecentAndCache() },
             AppOptionsDialog.Option("Atur posisi taskbar") { enterTaskbarAdjustMode() },
             AppOptionsDialog.Option("Settings") { openSettings() },
             AppOptionsDialog.Option("Close") { hideStartMenu() }
@@ -1031,9 +1031,7 @@ class MainActivity : AppCompatActivity() {
         runShell("cmd activity remove-all-recent-tasks")
         prefs.clearRecentApps()
 
-        // Best-effort cache: launcher cache + system trim (may need root/privileged permission)
-        runCatching { cacheDir.deleteRecursively(); externalCacheDir?.deleteRecursively() }
-        runShell("pm trim-caches 999999999999")
+        // Cache clearing excluded for launcher by user request
 
         binding.root.postDelayed({
             val miAfter = android.app.ActivityManager.MemoryInfo()

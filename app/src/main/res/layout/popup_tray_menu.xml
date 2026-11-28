@@ -16,7 +16,7 @@
             android:layout_width="56dp"
             android:layout_height="56dp"
             android:background="@drawable/bg_taskbar_item"
-            android:contentDescription="Bersihkan recent &amp; cache"
+            android:contentDescription="Bersihkan recent app"
             android:focusable="true"
             android:clickable="true"
             android:padding="14dp"

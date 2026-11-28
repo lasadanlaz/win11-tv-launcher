@@ -62,6 +62,7 @@ class MainActivity : AppCompatActivity() {
         updateUserProfileUi()
         updateVolumeIcon()
         applyTaskbarPosition()
+        ensureSystemWallpaper()
         Thread {
             val bmp = runCatching { android.graphics.BitmapFactory.decodeResource(resources, R.drawable.win11_dark_grey) }.getOrNull()
             val bg = if (bmp != null) {
@@ -1020,9 +1021,41 @@ class MainActivity : AppCompatActivity() {
             AppOptionsDialog.Option("Reboot") { doReboot() },
             AppOptionsDialog.Option("Sleep") { doSleep() },
             AppOptionsDialog.Option("Atur posisi taskbar") { enterTaskbarAdjustMode() },
+            AppOptionsDialog.Option("Wallpaper sistem") { applySystemWallpaper(force = true) },
             AppOptionsDialog.Option("Close") { hideStartMenu() }
         )
         AppOptionsDialog.show(this, "Power & Options", options)
+    }
+
+    private fun ensureSystemWallpaper() {
+        if (prefs.isSystemWallpaperApplied()) return
+        applySystemWallpaper(force = false)
+    }
+
+    private fun applySystemWallpaper(force: Boolean) {
+        Thread {
+            val ok = runCatching {
+                val bmp = android.graphics.BitmapFactory.decodeResource(resources, R.drawable.win11_dark_grey)
+                    ?: return@runCatching false
+                val wm = android.app.WallpaperManager.getInstance(applicationContext)
+                if (android.os.Build.VERSION.SDK_INT >= 24) {
+                    wm.setBitmap(bmp, null, true, android.app.WallpaperManager.FLAG_SYSTEM)
+                } else {
+                    wm.setBitmap(bmp)
+                }
+                true
+            }.getOrElse { false }
+            prefs.setSystemWallpaperApplied(ok)
+            if (force) {
+                runOnUiThread {
+                    Toast.makeText(
+                        this@MainActivity,
+                        if (ok) "Wallpaper sistem disamakan" else "Gagal set wallpaper sistem",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }.start()
     }
 
     private fun doShutdown() {

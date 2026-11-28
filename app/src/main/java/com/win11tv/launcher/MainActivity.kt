@@ -1052,16 +1052,16 @@ class MainActivity : AppCompatActivity() {
 
         val top = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
         val left = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.VERTICAL; layoutParams = android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
-        left.addView(android.widget.TextView(ctx).apply { this.text = w.location; setTextColor(secondary); textSize = 13f })
+        left.addView(android.widget.TextView(ctx).apply { this.text = w.location; setTextColor(secondary); textSize = 12f })
         val tempRow = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.TOP }
-        tempRow.addView(android.widget.TextView(ctx).apply { this.text = "${w.temp}°"; setTextColor(text); textSize = 56f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
-        tempRow.addView(android.widget.TextView(ctx).apply { this.text = "C"; setTextColor(secondary); textSize = 22f; setPadding(0, dp(10), 0, 0) })
+        tempRow.addView(android.widget.TextView(ctx).apply { this.text = "${w.temp}°"; setTextColor(text); textSize = 42f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
+        tempRow.addView(android.widget.TextView(ctx).apply { this.text = "C"; setTextColor(secondary); textSize = 16f; setPadding(0, dp(8), 0, 0) })
         left.addView(tempRow)
-        left.addView(android.widget.TextView(ctx).apply { this.text = w.desc; setTextColor(text); textSize = 18f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
+        left.addView(android.widget.TextView(ctx).apply { this.text = w.desc; setTextColor(text); textSize = 15f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
         top.addView(left)
         top.addView(android.widget.TextView(ctx).apply {
             this.text = weatherEmoji(w.code)
-            textSize = 52f
+            textSize = 40f
             setTextColor(accent)
             gravity = android.view.Gravity.CENTER
         })
@@ -1069,16 +1069,16 @@ class MainActivity : AppCompatActivity() {
 
         val tiles = android.widget.LinearLayout(ctx).apply {
             orientation = android.widget.LinearLayout.HORIZONTAL
-            setPadding(0, dp(16), 0, 0)
+            setPadding(0, dp(12), 0, 0)
         }
         fun tile(label: String, value: String): android.view.View {
             return android.widget.LinearLayout(ctx).apply {
                 orientation = android.widget.LinearLayout.VERTICAL
                 background = androidx.core.content.ContextCompat.getDrawable(ctx, R.drawable.bg_taskbar_item)
-                setPadding(dp(14), dp(12), dp(14), dp(12))
+                setPadding(dp(12), dp(10), dp(12), dp(10))
                 layoutParams = android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also { it.marginEnd = dp(8) }
-                addView(android.widget.TextView(ctx).apply { this.text = label; setTextColor(secondary); textSize = 12f })
-                addView(android.widget.TextView(ctx).apply { this.text = value; setTextColor(text); textSize = 15f; setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(0, dp(4), 0, 0) })
+                addView(android.widget.TextView(ctx).apply { this.text = label; setTextColor(secondary); textSize = 11f })
+                addView(android.widget.TextView(ctx).apply { this.text = value; setTextColor(text); textSize = 14f; setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(0, dp(2), 0, 0) })
             }
         }
         tiles.addView(tile("Kelembapan", w.humidity))
@@ -1090,7 +1090,7 @@ class MainActivity : AppCompatActivity() {
         if (w.hours.isNotEmpty()) {
             binding.weatherContent.addView(android.widget.TextView(ctx).apply {
                 this.text = "Prakiraan berikutnya"
-                setTextColor(secondary); textSize = 12f; setPadding(0, dp(18), 0, dp(10))
+                setTextColor(secondary); textSize = 11f; setPadding(0, dp(14), 0, dp(8))
             })
             val row = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
             w.hours.take(4).forEachIndexed { idx, h ->
@@ -1099,9 +1099,9 @@ class MainActivity : AppCompatActivity() {
                     gravity = android.view.Gravity.CENTER_HORIZONTAL
                     layoutParams = android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 }
-                item.addView(android.widget.TextView(ctx).apply { this.text = h.time; setTextColor(secondary); textSize = 12f })
-                item.addView(android.widget.TextView(ctx).apply { this.text = weatherEmoji(h.code); textSize = 24f; setPadding(0, dp(6), 0, dp(6)) })
-                item.addView(android.widget.TextView(ctx).apply { this.text = "${h.temp}°"; setTextColor(text); textSize = 14f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
+                item.addView(android.widget.TextView(ctx).apply { this.text = h.time; setTextColor(secondary); textSize = 11f })
+                item.addView(android.widget.TextView(ctx).apply { this.text = weatherEmoji(h.code); textSize = 20f; setPadding(0, dp(4), 0, dp(4)) })
+                item.addView(android.widget.TextView(ctx).apply { this.text = "${h.temp}°"; setTextColor(text); textSize = 13f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
                 row.addView(item)
             }
             binding.weatherContent.addView(row)

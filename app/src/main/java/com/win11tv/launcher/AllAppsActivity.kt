@@ -1,10 +1,14 @@
 package com.win11tv.launcher
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import com.win11tv.launcher.databinding.ActivityAllAppsBinding
 
@@ -12,12 +16,14 @@ class AllAppsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityAllAppsBinding
     private lateinit var adapter: AppGridAdapter
+    private lateinit var prefs: LauncherPrefs
     private var allApps: List<AppItem> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityAllAppsBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        prefs = LauncherPrefs(this)
 
         binding.backButton.setOnClickListener { finish() }
         binding.backButton.onFocusChangeListener = View.OnFocusChangeListener { v, hasFocus ->
@@ -25,7 +31,11 @@ class AllAppsActivity : AppCompatActivity() {
                 .scaleY(if (hasFocus) 1.1f else 1f).setDuration(120).start()
         }
 
-        adapter = AppGridAdapter(emptyList()) { AppRepository.launch(this, it) }
+        adapter = AppGridAdapter(
+            emptyList(),
+            onClick = { AppRepository.launch(this, it) },
+            onLongClick = { showAppOptions(it); true }
+        )
         binding.allAppsGrid.layoutManager = GridLayoutManager(this, 7)
         binding.allAppsGrid.adapter = adapter
 
@@ -40,16 +50,86 @@ class AllAppsActivity : AppCompatActivity() {
         load()
     }
 
+    override fun onResume() {
+        super.onResume()
+        load()
+    }
+
     private fun load() {
-        allApps = AppRepository.loadAllApps(this)
-        adapter.update(allApps)
-        binding.appCount.text = "${allApps.size} apps"
+        allApps = AppRepository.loadAllApps(this).map { applyIconOverride(it) }
+        filter(binding.searchInput.text?.toString().orEmpty())
     }
 
     private fun filter(query: String) {
         val q = query.trim().lowercase()
-        val filtered = if (q.isEmpty()) allApps else allApps.filter { it.label.lowercase().contains(q) }
+        val filtered = if (q.isEmpty()) allApps else allApps.filter {
+            it.label.lowercase().contains(q) || it.packageName.lowercase().contains(q)
+        }
         adapter.update(filtered)
         binding.appCount.text = "${filtered.size} apps"
+    }
+
+    private fun applyIconOverride(app: AppItem): AppItem {
+        val key = prefs.appKey(app)
+        val override = prefs.getIconOverride(key) ?: return app
+        val resId = when (override) {
+            "blue" -> R.drawable.ic_tile_blue
+            "green" -> R.drawable.ic_tile_green
+            "orange" -> R.drawable.ic_tile_orange
+            "purple" -> R.drawable.ic_tile_purple
+            "red" -> R.drawable.ic_tile_red
+            else -> return app
+        }
+        val drawable = ContextCompat.getDrawable(this, resId) ?: return app
+        return app.copy(icon = drawable)
+    }
+
+    private fun showAppOptions(app: AppItem) {
+        val key = prefs.appKey(app)
+        val isPinned = prefs.isPinned(key)
+        val isHidden = prefs.isHidden(key)
+        val options = mutableListOf<String>()
+        val actions = mutableListOf<() -> Unit>()
+
+        options += if (isPinned) "Unpin dari Start" else "Pin ke Start"
+        actions += { prefs.togglePin(key); load() }
+
+        options += "Ubah icon"
+        actions += { showIconPicker(app) }
+
+        options += if (isHidden) "Tampilkan app" else "Sembunyikan app"
+        actions += { prefs.toggleHidden(key); load() }
+
+        options += "Uninstall"
+        actions += {
+            val intent = Intent(Intent.ACTION_DELETE).apply {
+                data = Uri.parse("package:${app.packageName}")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching { startActivity(intent) }.onFailure {
+                Toast.makeText(this, "Tidak bisa uninstall ${app.label}", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        options += "Batal"
+        actions += {}
+
+        androidx.appcompat.app.AlertDialog.Builder(this, R.style.Theme_Win11TVLauncher_Dialog)
+            .setTitle(app.label)
+            .setItems(options.toTypedArray()) { _, which -> actions.getOrNull(which)?.invoke() }
+            .show()
+    }
+
+    private fun showIconPicker(app: AppItem) {
+        val key = prefs.appKey(app)
+        val labels = arrayOf("Default", "Biru", "Hijau", "Oranye", "Ungu", "Merah")
+        val values = arrayOf<String?>(null, "blue", "green", "orange", "purple", "red")
+        androidx.appcompat.app.AlertDialog.Builder(this, R.style.Theme_Win11TVLauncher_Dialog)
+            .setTitle("Ubah icon: ${app.label}")
+            .setItems(labels) { _, which ->
+                prefs.setIconOverride(key, values.getOrNull(which))
+                load()
+            }
+            .show()
     }
 }

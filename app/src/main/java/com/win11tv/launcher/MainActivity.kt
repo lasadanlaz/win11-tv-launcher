@@ -22,6 +22,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pinnedAdapter: AppGridAdapter
     private lateinit var taskbarAdapter: TaskbarAppAdapter
     private lateinit var recommendedAdapter: RecommendedAdapter
+    private lateinit var prefs: LauncherPrefs
     private val clockHandler = Handler(Looper.getMainLooper())
     private val clockTick = object : Runnable {
         override fun run() {
@@ -34,6 +35,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        prefs = LauncherPrefs(this)
 
         setupTaskbar()
         setupStartMenu()
@@ -65,24 +67,30 @@ class MainActivity : AppCompatActivity() {
         binding.settingsButton.setOnClickListener { openSettings() }
         binding.settingsButton.onFocusChangeListener = focusScale(1.1f)
 
-        taskbarAdapter = TaskbarAppAdapter(emptyList()) { AppRepository.launch(this, it) }
+        taskbarAdapter = TaskbarAppAdapter(
+            emptyList(),
+            onClick = { AppRepository.launch(this, it) },
+            onLongClick = { showAppOptions(it); true }
+        )
         binding.taskbarApps.layoutManager =
             LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         binding.taskbarApps.adapter = taskbarAdapter
     }
 
     private fun setupStartMenu() {
-        pinnedAdapter = AppGridAdapter(emptyList()) {
-            hideStartMenu()
-            AppRepository.launch(this, it)
-        }
+        pinnedAdapter = AppGridAdapter(
+            emptyList(),
+            onClick = { hideStartMenu(); AppRepository.launch(this, it) },
+            onLongClick = { showAppOptions(it); true }
+        )
         binding.pinnedApps.layoutManager = GridLayoutManager(this, 6)
         binding.pinnedApps.adapter = pinnedAdapter
 
-        recommendedAdapter = RecommendedAdapter(emptyList()) {
-            hideStartMenu()
-            AppRepository.launch(this, it)
-        }
+        recommendedAdapter = RecommendedAdapter(
+            emptyList(),
+            onClick = { hideStartMenu(); AppRepository.launch(this, it) },
+            onLongClick = { showAppOptions(it); true }
+        )
         binding.recommendedApps.layoutManager = GridLayoutManager(this, 2)
         binding.recommendedApps.adapter = recommendedAdapter
 
@@ -101,14 +109,96 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadApps() {
-        val apps = AppRepository.loadAllApps(this)
-        val pinned = apps.take(12)
-        val taskbar = apps.take(5)
-        val recommended = apps.drop(12).take(6).ifEmpty { apps.takeLast(minOf(6, apps.size)) }
+        val all = AppRepository.loadAllApps(this).map { applyIconOverride(it) }
+        val visible = all.filter { !prefs.isHidden(prefs.appKey(it)) }
+        val byKey = visible.associateBy { prefs.appKey(it) }
+        prefs.ensurePinnedDefaults(visible.map { prefs.appKey(it) })
+
+        val pinnedKeys = prefs.getPinned().filter { byKey.containsKey(it) }
+        val pinned = pinnedKeys.mapNotNull { byKey[it] }
+        val pinnedSet = pinnedKeys.toSet()
+        val recommended = visible.filter { !pinnedSet.contains(prefs.appKey(it)) }.take(6)
+
         pinnedAdapter.update(pinned)
-        taskbarAdapter.update(taskbar)
+        taskbarAdapter.update(pinned.take(5))
         recommendedAdapter.update(recommended)
         binding.pinnedEmpty.visibility = if (pinned.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    private fun applyIconOverride(app: AppItem): AppItem {
+        val key = prefs.appKey(app)
+        val override = prefs.getIconOverride(key) ?: return app
+        val resId = when (override) {
+            "blue" -> R.drawable.ic_tile_blue
+            "green" -> R.drawable.ic_tile_green
+            "orange" -> R.drawable.ic_tile_orange
+            "purple" -> R.drawable.ic_tile_purple
+            "red" -> R.drawable.ic_tile_red
+            else -> return app
+        }
+        val drawable = androidx.core.content.ContextCompat.getDrawable(this, resId) ?: return app
+        return app.copy(icon = drawable)
+    }
+
+    private fun showAppOptions(app: AppItem) {
+        val key = prefs.appKey(app)
+        val isPinned = prefs.isPinned(key)
+        val isHidden = prefs.isHidden(key)
+        val options = mutableListOf<String>()
+        val actions = mutableListOf<() -> Unit>()
+
+        options += if (isPinned) "Unpin dari Start" else "Pin ke Start"
+        actions += {
+            prefs.togglePin(key)
+            loadApps()
+        }
+
+        if (isPinned) {
+            options += "Pindah kiri"
+            actions += { prefs.movePinned(key, -1); loadApps() }
+            options += "Pindah kanan"
+            actions += { prefs.movePinned(key, 1); loadApps() }
+        }
+
+        options += "Ubah icon"
+        actions += { showIconPicker(app) }
+
+        options += if (isHidden) "Tampilkan app" else "Sembunyikan app"
+        actions += { prefs.toggleHidden(key); loadApps() }
+
+        options += "Uninstall"
+        actions += { uninstallApp(app) }
+
+        options += "Batal"
+        actions += {}
+
+        androidx.appcompat.app.AlertDialog.Builder(this, R.style.Theme_Win11TVLauncher_Dialog)
+            .setTitle(app.label)
+            .setItems(options.toTypedArray()) { _, which -> actions.getOrNull(which)?.invoke() }
+            .show()
+    }
+
+    private fun showIconPicker(app: AppItem) {
+        val key = prefs.appKey(app)
+        val labels = arrayOf("Default", "Biru", "Hijau", "Oranye", "Ungu", "Merah")
+        val values = arrayOf<String?>(null, "blue", "green", "orange", "purple", "red")
+        androidx.appcompat.app.AlertDialog.Builder(this, R.style.Theme_Win11TVLauncher_Dialog)
+            .setTitle("Ubah icon: ${app.label}")
+            .setItems(labels) { _, which ->
+                prefs.setIconOverride(key, values.getOrNull(which))
+                loadApps()
+            }
+            .show()
+    }
+
+    private fun uninstallApp(app: AppItem) {
+        val intent = Intent(Intent.ACTION_DELETE).apply {
+            data = android.net.Uri.parse("package:${app.packageName}")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { startActivity(intent) }.onFailure {
+            Toast.makeText(this, "Tidak bisa uninstall ${app.label}", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun toggleStartMenu() {

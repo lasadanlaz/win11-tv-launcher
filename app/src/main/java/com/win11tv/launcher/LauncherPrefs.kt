@@ -1,0 +1,70 @@
+package com.win11tv.launcher
+
+import android.content.Context
+import org.json.JSONArray
+
+class LauncherPrefs(context: Context) {
+    private val prefs = context.getSharedPreferences("launcher_prefs", Context.MODE_PRIVATE)
+
+    fun appKey(pkg: String, act: String) = "$pkg/$act"
+    fun appKey(app: AppItem) = appKey(app.packageName, app.activityName)
+
+    fun getPinned(): MutableList<String> = getStringList("pinned_apps")
+    fun setPinned(list: List<String>) = putStringList("pinned_apps", list)
+
+    fun getHidden(): MutableSet<String> = prefs.getStringSet("hidden_apps", emptySet())?.toMutableSet() ?: mutableSetOf()
+    fun setHidden(set: Set<String>) { prefs.edit().putStringSet("hidden_apps", set.toSet()).apply() }
+
+    fun getOrder(): MutableList<String> = getStringList("app_order")
+    fun setOrder(list: List<String>) = putStringList("app_order", list)
+
+    fun getIconOverride(key: String): String? = prefs.getString("icon_$key", null)
+    fun setIconOverride(key: String, value: String?) {
+        prefs.edit().apply { if (value == null) remove("icon_$key") else putString("icon_$key", value) }.apply()
+    }
+
+    fun isPinned(key: String) = getPinned().contains(key)
+    fun isHidden(key: String) = getHidden().contains(key)
+
+    fun togglePin(key: String) {
+        val list = getPinned()
+        if (list.contains(key)) list.remove(key) else list.add(key)
+        setPinned(list)
+    }
+
+    fun toggleHidden(key: String) {
+        val set = getHidden()
+        if (set.contains(key)) set.remove(key) else set.add(key)
+        setHidden(set)
+    }
+
+    fun movePinned(key: String, delta: Int) {
+        val list = getPinned()
+        val idx = list.indexOf(key)
+        if (idx < 0) return
+        val newIdx = (idx + delta).coerceIn(0, list.size - 1)
+        if (newIdx == idx) return
+        list.removeAt(idx)
+        list.add(newIdx, key)
+        setPinned(list)
+    }
+
+    fun ensurePinnedDefaults(allKeys: List<String>) {
+        if (prefs.contains("pinned_apps")) return
+        setPinned(allKeys.take(12))
+    }
+
+    private fun getStringList(key: String): MutableList<String> {
+        val raw = prefs.getString(key, null) ?: return mutableListOf()
+        return runCatching {
+            val arr = JSONArray(raw)
+            MutableList(arr.length()) { i -> arr.optString(i) }.filter { it.isNotBlank() }.toMutableList()
+        }.getOrElse { mutableListOf() }
+    }
+
+    private fun putStringList(key: String, list: List<String>) {
+        val arr = JSONArray()
+        list.forEach { arr.put(it) }
+        prefs.edit().putString(key, arr.toString()).apply()
+    }
+}

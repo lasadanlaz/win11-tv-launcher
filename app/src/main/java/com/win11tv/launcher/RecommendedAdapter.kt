@@ -9,7 +9,8 @@ import androidx.recyclerview.widget.RecyclerView
 
 class RecommendedAdapter(
     private var items: List<AppItem>,
-    private val onClick: (AppItem) -> Unit
+    private val onClick: (AppItem) -> Unit,
+    private val onLongClick: ((AppItem) -> Boolean)? = null
 ) : RecyclerView.Adapter<RecommendedAdapter.VH>() {
 
     class VH(view: View) : RecyclerView.ViewHolder(view) {
@@ -31,6 +32,7 @@ class RecommendedAdapter(
         holder.label.text = item.label
         holder.sub.text = "Recently added"
         holder.root.setOnClickListener { onClick(item) }
+        holder.root.setOnLongClickListener { onLongClick?.invoke(item) ?: false }
         holder.root.onFocusChangeListener = View.OnFocusChangeListener { v, hasFocus ->
             v.isSelected = hasFocus
             v.animate().scaleX(if (hasFocus) 1.02f else 1f)

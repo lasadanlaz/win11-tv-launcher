@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Launcher-like panel background -->
-    <color name="settings_background">#CC1F2430</color>
-    <color name="default_preference_window_background">#CC1F2430</color>
-    <color name="default_preference_window_background_legacy">#CC1F2430</color>
-    <color name="lb_default_brand_color">#CC1F2430</color>
-    <color name="lb_default_brand_color_dark">#CC1F2430</color>
+    <color name="settings_background">#D91A1F2B</color>
+    <color name="default_preference_window_background">#D91A1F2B</color>
+    <color name="default_preference_window_background_legacy">#D91A1F2B</color>
+    <color name="lb_default_brand_color">#D91A1F2B</color>
+    <color name="lb_default_brand_color_dark">#D91A1F2B</color>
 
     <!-- Accent -->
     <color name="accent_material_dark">#FF60CDFF</color>
@@ -31,7 +31,7 @@
     <color name="legacy_app_item_background">#14FFFFFF</color>
     <color name="pin_number_picker_focused_background">#3360CDFF</color>
     <!-- Dialogs/panels -->
-    <color name="lb_dialog_activity_background">#CC1F2430</color>
+    <color name="lb_dialog_activity_background">#D91A1F2B</color>
     <color name="lb_guidedactions_background">#F21F2430</color>
     <color name="lb_guidedactions_background_dark">#E61A1F2B</color>
     <color name="pin_dialog_background">#F21F2430</color>

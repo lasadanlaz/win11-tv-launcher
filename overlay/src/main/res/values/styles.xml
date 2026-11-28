@@ -6,7 +6,7 @@
         Dim reduced to 0.35 and launcher accent applied.
     -->
     <style name="Theme.Settings.Transparent" parent="@com.android.tv.settings:style/Theme.Settings">
-        <item name="android:backgroundDimAmount">0.35</item>
+        <item name="android:backgroundDimAmount">0.45</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowAnimationStyle">@com.android.tv.settings:style/SettingsWindowAnimationStyle</item>

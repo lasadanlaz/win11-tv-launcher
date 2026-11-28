@@ -10,3 +10,10 @@
 app/build/
 *.apk
 *.aab
+
+# analysis temp
+*.raw
+screen*.png
+markup_big.png
+markup_clock.png
+ref_clock.png

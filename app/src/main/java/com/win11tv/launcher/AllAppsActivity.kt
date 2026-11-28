@@ -88,20 +88,16 @@ class AllAppsActivity : AppCompatActivity() {
         val key = prefs.appKey(app)
         val isPinned = prefs.isPinned(key)
         val isHidden = prefs.isHidden(key)
-        val options = mutableListOf<String>()
-        val actions = mutableListOf<() -> Unit>()
+        val options = mutableListOf<AppOptionsDialog.Option>()
 
-        options += if (isPinned) "Unpin dari Start" else "Pin ke Start"
-        actions += { prefs.togglePin(key); load() }
-
-        options += "Ubah icon"
-        actions += { showIconPicker(app) }
-
-        options += if (isHidden) "Tampilkan app" else "Sembunyikan app"
-        actions += { prefs.toggleHidden(key); load() }
-
-        options += "Uninstall"
-        actions += {
+        options += AppOptionsDialog.Option(if (isPinned) "Unpin dari Start" else "Pin ke Start") {
+            prefs.togglePin(key); load()
+        }
+        options += AppOptionsDialog.Option("Ubah icon") { showIconPicker(app) }
+        options += AppOptionsDialog.Option(if (isHidden) "Tampilkan app" else "Sembunyikan app") {
+            prefs.toggleHidden(key); load()
+        }
+        options += AppOptionsDialog.Option("Uninstall") {
             val intent = Intent(Intent.ACTION_DELETE).apply {
                 data = Uri.parse("package:${app.packageName}")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -110,26 +106,21 @@ class AllAppsActivity : AppCompatActivity() {
                 Toast.makeText(this, "Tidak bisa uninstall ${app.label}", Toast.LENGTH_SHORT).show()
             }
         }
+        options += AppOptionsDialog.Option("Batal") { }
 
-        options += "Batal"
-        actions += {}
-
-        androidx.appcompat.app.AlertDialog.Builder(this, R.style.Theme_Win11TVLauncher_Dialog)
-            .setTitle(app.label)
-            .setItems(options.toTypedArray()) { _, which -> actions.getOrNull(which)?.invoke() }
-            .show()
+        AppOptionsDialog.show(this, app.label, options)
     }
 
     private fun showIconPicker(app: AppItem) {
         val key = prefs.appKey(app)
-        val labels = arrayOf("Default", "Biru", "Hijau", "Oranye", "Ungu", "Merah")
-        val values = arrayOf<String?>(null, "blue", "green", "orange", "purple", "red")
-        androidx.appcompat.app.AlertDialog.Builder(this, R.style.Theme_Win11TVLauncher_Dialog)
-            .setTitle("Ubah icon: ${app.label}")
-            .setItems(labels) { _, which ->
-                prefs.setIconOverride(key, values.getOrNull(which))
+        val labels = listOf("Default", "Biru", "Hijau", "Oranye", "Ungu", "Merah")
+        val values = listOf<String?>(null, "blue", "green", "orange", "purple", "red")
+        val options = labels.mapIndexed { index, label ->
+            AppOptionsDialog.Option(label) {
+                prefs.setIconOverride(key, values[index])
                 load()
             }
-            .show()
+        }
+        AppOptionsDialog.show(this, "Ubah icon: ${app.label}", options)
     }
 }

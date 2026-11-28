@@ -126,51 +126,39 @@ class MainActivity : AppCompatActivity() {
         val key = prefs.appKey(app)
         val isPinned = prefs.isPinned(key)
         val isHidden = prefs.isHidden(key)
-        val options = mutableListOf<String>()
-        val actions = mutableListOf<() -> Unit>()
+        val options = mutableListOf<AppOptionsDialog.Option>()
 
-        options += if (isPinned) "Unpin dari Start" else "Pin ke Start"
-        actions += {
+        options += AppOptionsDialog.Option(if (isPinned) "Unpin dari Start" else "Pin ke Start") {
             prefs.togglePin(key)
             loadApps()
         }
 
         if (isPinned) {
-            options += "Pindah kiri"
-            actions += { prefs.movePinned(key, -1); loadApps() }
-            options += "Pindah kanan"
-            actions += { prefs.movePinned(key, 1); loadApps() }
+            options += AppOptionsDialog.Option("Pindah kiri") { prefs.movePinned(key, -1); loadApps() }
+            options += AppOptionsDialog.Option("Pindah kanan") { prefs.movePinned(key, 1); loadApps() }
         }
 
-        options += "Ubah icon"
-        actions += { showIconPicker(app) }
+        options += AppOptionsDialog.Option("Ubah icon") { showIconPicker(app) }
+        options += AppOptionsDialog.Option(if (isHidden) "Tampilkan app" else "Sembunyikan app") {
+            prefs.toggleHidden(key); loadApps()
+        }
+        options += AppOptionsDialog.Option("Uninstall") { uninstallApp(app) }
+        options += AppOptionsDialog.Option("Batal") { }
 
-        options += if (isHidden) "Tampilkan app" else "Sembunyikan app"
-        actions += { prefs.toggleHidden(key); loadApps() }
-
-        options += "Uninstall"
-        actions += { uninstallApp(app) }
-
-        options += "Batal"
-        actions += {}
-
-        androidx.appcompat.app.AlertDialog.Builder(this, R.style.Theme_Win11TVLauncher_Dialog)
-            .setTitle(app.label)
-            .setItems(options.toTypedArray()) { _, which -> actions.getOrNull(which)?.invoke() }
-            .show()
+        AppOptionsDialog.show(this, app.label, options)
     }
 
     private fun showIconPicker(app: AppItem) {
         val key = prefs.appKey(app)
-        val labels = arrayOf("Default", "Biru", "Hijau", "Oranye", "Ungu", "Merah")
-        val values = arrayOf<String?>(null, "blue", "green", "orange", "purple", "red")
-        androidx.appcompat.app.AlertDialog.Builder(this, R.style.Theme_Win11TVLauncher_Dialog)
-            .setTitle("Ubah icon: ${app.label}")
-            .setItems(labels) { _, which ->
-                prefs.setIconOverride(key, values.getOrNull(which))
+        val labels = listOf("Default", "Biru", "Hijau", "Oranye", "Ungu", "Merah")
+        val values = listOf<String?>(null, "blue", "green", "orange", "purple", "red")
+        val options = labels.mapIndexed { index, label ->
+            AppOptionsDialog.Option(label) {
+                prefs.setIconOverride(key, values[index])
                 loadApps()
             }
-            .show()
+        }
+        AppOptionsDialog.show(this, "Ubah icon: ${app.label}", options)
     }
 
     private fun uninstallApp(app: AppItem) {
@@ -232,19 +220,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showPowerOptions() {
-        val options = arrayOf("Settings", "Device Settings", "Close Menu")
-        androidx.appcompat.app.AlertDialog.Builder(this, R.style.Theme_Win11TVLauncher_Dialog)
-            .setTitle("Power & Options")
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> openSettings()
-                    1 -> runCatching {
-                        startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                    2 -> hideStartMenu()
+        val options = listOf(
+            AppOptionsDialog.Option("Settings") { openSettings() },
+            AppOptionsDialog.Option("Device Settings") {
+                runCatching {
+                    startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
-            }
-            .show()
+            },
+            AppOptionsDialog.Option("Close Menu") { hideStartMenu() }
+        )
+        AppOptionsDialog.show(this, "Power & Options", options)
     }
 
     private fun focusScale(scale: Float) = View.OnFocusChangeListener { v, hasFocus ->

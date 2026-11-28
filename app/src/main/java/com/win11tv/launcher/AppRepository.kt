@@ -38,13 +38,17 @@ object AppRepository {
     fun loadAllApps(context: Context): List<AppItem> {
         val tv = loadApps(context, tvOnly = true)
         val mobile = loadApps(context, tvOnly = false)
-        val seen = tv.map { it.packageName + "/" + it.activityName }.toMutableSet()
-        val merged = tv.toMutableList()
-        for (app in mobile) {
-            val key = app.packageName + "/" + app.activityName
-            if (seen.add(key)) merged.add(app)
+        val byPackage = linkedMapOf<String, AppItem>()
+
+        // Prefer TV/Leanback activity when a package has multiple launcher entries.
+        for (app in tv) {
+            byPackage.putIfAbsent(app.packageName, app)
         }
-        return merged.sortedBy { it.label.lowercase() }
+        for (app in mobile) {
+            byPackage.putIfAbsent(app.packageName, app)
+        }
+
+        return byPackage.values.sortedBy { it.label.lowercase() }
     }
 
     fun launch(context: Context, app: AppItem) {

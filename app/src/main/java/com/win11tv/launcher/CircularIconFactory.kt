@@ -14,6 +14,13 @@ import kotlin.math.max
 
 object CircularIconFactory {
 
+    private class ColorAcc {
+        var r: Long = 0
+        var g: Long = 0
+        var b: Long = 0
+        var n: Long = 0
+    }
+
     private val cache = HashMap<String, BitmapDrawable>()
 
     fun get(context: Context, app: AppItem, sizePx: Int): Drawable {
@@ -39,7 +46,7 @@ object CircularIconFactory {
         var minY = srcSize
         var maxX = -1
         var maxY = -1
-        val buckets = HashMap<Int, LongArray>()
+        val buckets = HashMap<Int, ColorAcc>()
         for (y in 0 until srcSize) {
             for (x in 0 until srcSize) {
                 val p = pixels[y * srcSize + x]
@@ -48,26 +55,29 @@ object CircularIconFactory {
                 if (x > maxX) maxX = x
                 if (y < minY) minY = y
                 if (y > maxY) maxY = y
-                val qr = Color.red(p) / 32
-                val qg = Color.green(p) / 32
-                val qb = Color.blue(p) / 32
-                val bucket = (qr shl 8) or (qg shl 4) or qb
-                val acc = buckets.getOrPut(bucket) { LongArray(4) }
-                acc[0] += Color.red(p)
-                acc[1] += Color.green(p)
-                acc[2] += Color.blue(p)
-                acc[3] += 1
+                val bucket = ((Color.red(p) / 32) shl 8) or
+                    ((Color.green(p) / 32) shl 4) or
+                    (Color.blue(p) / 32)
+                val acc = buckets[bucket] ?: ColorAcc().also { buckets[bucket] = it }
+                acc.r += Color.red(p).toLong()
+                acc.g += Color.green(p).toLong()
+                acc.b += Color.blue(p).toLong()
+                acc.n += 1L
             }
         }
         if (maxX < 0) {
-            minX = 0; minY = 0; maxX = srcSize - 1; maxY = srcSize - 1
+            minX = 0
+            minY = 0
+            maxX = srcSize - 1
+            maxY = srcSize - 1
         }
-        val dominant = buckets.maxByOrNull { it.value[3] }?.value
-        val bgColor = if (dominant != null && dominant[3] > 0) {
+
+        val dominant = buckets.values.maxByOrNull { it.n }
+        val bgColor = if (dominant != null && dominant.n > 0) {
             Color.rgb(
-                (dominant[0] / dominant[3]).toInt(),
-                (dominant[1] / dominant[3]).toInt(),
-                (dominant[2] / dominant[3]).toInt()
+                (dominant.r / dominant.n).toInt(),
+                (dominant.g / dominant.n).toInt(),
+                (dominant.b / dominant.n).toInt()
             )
         } else Color.WHITE
 

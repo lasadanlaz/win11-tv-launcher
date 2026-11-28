@@ -1067,16 +1067,20 @@ class MainActivity : AppCompatActivity() {
                 ).apply { isOutsideTouchable = true; elevation = dp(8).toFloat() }
                 tv.measure(android.view.View.MeasureSpec.UNSPECIFIED, android.view.View.MeasureSpec.UNSPECIFIED)
                 val anchor = binding.trayButton
+                var showErr: String? = null
                 val shown = runCatching {
-                    if (!anchor.isAttachedToWindow) return@runCatching false
+                    if (!anchor.isAttachedToWindow) { showErr = "not_attached"; return@runCatching false }
                     val loc = IntArray(2)
                     anchor.getLocationOnScreen(loc)
                     val x = (loc[0] + anchor.width / 2 - tv.measuredWidth / 2).coerceAtLeast(dp(8))
                     val y = (loc[1] - tv.measuredHeight - dp(8)).coerceAtLeast(dp(8))
+                    android.util.Log.e("WIN11TV", "clearRecent popup loc=${loc[0]},${loc[1]} anchor=${anchor.width}x${anchor.height} pop=${tv.measuredWidth}x${tv.measuredHeight} xy=$x,$y")
                     popup.showAtLocation(binding.root, android.view.Gravity.NO_GRAVITY, x, y)
+                    android.util.Log.e("WIN11TV", "clearRecent popup showing=${popup.isShowing}")
                     true
-                }.getOrDefault(false)
+                }.getOrElse { e -> showErr = e.message; android.util.Log.e("WIN11TV", "clearRecent popup err", e); false }
                 if (!shown) {
+                    android.util.Log.e("WIN11TV", "clearRecent popup fallback err=$showErr")
                     Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
                 } else {
                     binding.root.postDelayed({ if (popup.isShowing) popup.dismiss() }, 10000)

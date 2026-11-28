@@ -48,10 +48,12 @@ object CircularIconFactory {
         var maxX = -1
         var maxY = -1
         val buckets = HashMap<Int, ColorAcc>()
+        var opaqueCount = 0
         for (y in 0 until srcSize) {
             for (x in 0 until srcSize) {
                 val p = pixels[y * srcSize + x]
                 if (Color.alpha(p) < 50) continue
+                opaqueCount++
                 if (x < minX) minX = x
                 if (x > maxX) maxX = x
                 if (y < minY) minY = y
@@ -84,7 +86,8 @@ object CircularIconFactory {
 
         // Icons whose artwork has no background of its own (transparent padding
         // around the logo) get a white disc so the original artwork stays visible.
-        val transparentBg = hasTransparentBackground(pixels, srcSize)
+        val opaqueRatio = opaqueCount.toFloat() / (srcSize * srcSize).toFloat()
+        val transparentBg = opaqueRatio < 0.55f && hasTransparentBackground(pixels, srcSize)
         val bgColor = if (transparentBg) Color.WHITE else dominantColor
 
         val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)

@@ -498,12 +498,19 @@ class MainActivity : AppCompatActivity() {
         if (fromApi != null) return fromApi
 
         val fromShell = runShellOutput(
+            "dumpsys wifi | grep 'SSID:' | grep -m1 'state: COMPLETED'",
             "dumpsys wifi | grep -m1 'SSID:'",
             "cmd wifi status | grep -m1 SSID"
         )
         val parsed = fromShell.lineSequence().mapNotNull { line ->
-            Regex("SSID[:=]\\s*\"?([^,\"\\n]+)\"?").find(line)?.groupValues?.getOrNull(1)?.trim()
-        }.firstOrNull { it.isNotBlank() && it != "<unknown ssid>" }
+            val raw = Regex("SSID[:=]\\s*\"?([^,\"\\n]+)\"?").find(line)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+            raw.substringBefore(" BSSID:")
+                .substringBefore(" bssid:")
+                .substringBefore(" nid:")
+                .substringBefore(" state:")
+                .trim()
+                .takeIf { it.isNotBlank() && it != "<unknown ssid>" }
+        }.firstOrNull()
         return parsed ?: "Tidak terhubung / tidak diketahui"
     }
 
@@ -918,7 +925,7 @@ class MainActivity : AppCompatActivity() {
         tv.measure(android.view.View.MeasureSpec.UNSPECIFIED, android.view.View.MeasureSpec.UNSPECIFIED)
         val yOff = -(binding.wifiButton.height + tv.measuredHeight + dp(8))
         popup.showAsDropDown(binding.wifiButton, 0, yOff)
-        binding.root.postDelayed({ if (popup.isShowing) popup.dismiss() }, 5000)
+        binding.root.postDelayed({ if (popup.isShowing) popup.dismiss() }, 10000)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

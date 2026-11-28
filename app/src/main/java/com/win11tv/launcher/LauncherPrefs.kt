@@ -69,7 +69,7 @@ class LauncherPrefs(context: Context) {
         setPinned(pinned)
     }
 
-    fun getTaskbarPosition(): Int = prefs.getInt("taskbar_position", 50).coerceIn(0, 100)
+    fun getTaskbarPosition(): Int = prefs.getInt("taskbar_position", 70).coerceIn(0, 100)
     fun setTaskbarPosition(value: Int) { prefs.edit().putInt("taskbar_position", value.coerceIn(0, 100)).apply() }
 
     fun getRecentApps(): MutableList<String> = getStringList("recent_apps")

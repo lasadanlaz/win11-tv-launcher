@@ -23,6 +23,14 @@ class LauncherPrefs(context: Context) {
         prefs.edit().apply { if (value == null) remove("icon_$key") else putString("icon_$key", value) }.apply()
     }
 
+    fun getUserName(): String = prefs.getString("user_name", "TV User") ?: "TV User"
+    fun setUserName(name: String) { prefs.edit().putString("user_name", name).apply() }
+
+    fun getUserIconPath(): String? = prefs.getString("user_icon_path", null)
+    fun setUserIconPath(path: String?) {
+        prefs.edit().apply { if (path == null) remove("user_icon_path") else putString("user_icon_path", path) }.apply()
+    }
+
     fun isPinned(key: String) = getPinned().contains(key)
     fun isHidden(key: String) = getHidden().contains(key)
 

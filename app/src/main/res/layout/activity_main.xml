@@ -120,12 +120,16 @@
                     android:focusable="true"
                     android:clickable="true"
                     android:orientation="horizontal">
-                    <ImageView
+                    <com.google.android.material.imageview.ShapeableImageView
+                        android:id="@+id/userAvatar"
                         android:layout_width="28dp"
                         android:layout_height="28dp"
+                        android:scaleType="centerCrop"
                         android:src="@drawable/ic_user"
-                        android:tint="@color/win_text" />
+                        android:tint="@color/win_text"
+                        app:shapeAppearanceOverlay="@style/CircleImage" />
                     <TextView
+                        android:id="@+id/userNameText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"

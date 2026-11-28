@@ -24,6 +24,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prefs: LauncherPrefs
     private var movingAppKey: String? = null
     private var movingFromTaskbar: Boolean = false
+    private var userMenuDialog: android.app.Dialog? = null
+    private val pickUserImage = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            handleUserImagePicked(uri)
+        }
+    }
     private val clockHandler = Handler(Looper.getMainLooper())
     private val clockTick = object : Runnable {
         override fun run() {
@@ -42,6 +50,7 @@ class MainActivity : AppCompatActivity() {
         setupStartMenu()
         loadApps()
         updateClock()
+        updateUserProfileUi()
     }
 
     override fun onResume() {
@@ -49,6 +58,7 @@ class MainActivity : AppCompatActivity() {
         clockHandler.removeCallbacks(clockTick)
         clockHandler.post(clockTick)
         loadApps()
+        updateUserProfileUi()
     }
 
     override fun onPause() {
@@ -85,7 +95,7 @@ class MainActivity : AppCompatActivity() {
 
         binding.powerButton.setOnClickListener { showPowerOptions() }
         binding.powerButton.onFocusChangeListener = focusScale(1.1f)
-        binding.userButton.setOnClickListener { openSettings() }
+        binding.userButton.setOnClickListener { showUserMenu() }
         binding.userButton.onFocusChangeListener = focusScale(1.05f)
         binding.startMenuOverlay.setOnClickListener { hideStartMenu() }
         binding.startMenuCard.setOnClickListener { /* consume */ }
@@ -306,6 +316,177 @@ class MainActivity : AppCompatActivity() {
         runCatching {
             startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
+    }
+
+    private fun updateUserProfileUi() {
+        binding.userNameText.text = prefs.getUserName()
+        val path = prefs.getUserIconPath()
+        if (path != null && java.io.File(path).exists()) {
+            val bmp = android.graphics.BitmapFactory.decodeFile(path)
+            if (bmp != null) {
+                binding.userAvatar.setImageBitmap(bmp)
+                binding.userAvatar.imageTintList = null
+            } else {
+                setDefaultUserAvatar()
+            }
+        } else {
+            setDefaultUserAvatar()
+        }
+    }
+
+    private fun setDefaultUserAvatar() {
+        binding.userAvatar.setImageResource(R.drawable.ic_user)
+        binding.userAvatar.imageTintList = android.content.res.ColorStateList.valueOf(
+            androidx.core.content.ContextCompat.getColor(this, R.color.win_text)
+        )
+    }
+
+    private fun showUserMenu() {
+        val dialog = android.app.Dialog(this)
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_user_menu)
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+        dialog.window?.setLayout(
+            android.view.WindowManager.LayoutParams.MATCH_PARENT,
+            android.view.WindowManager.LayoutParams.WRAP_CONTENT
+        )
+        dialog.window?.setGravity(android.view.Gravity.CENTER)
+        dialog.window?.setDimAmount(0.35f)
+
+        val avatar = dialog.findViewById<com.google.android.material.imageview.ShapeableImageView>(R.id.userMenuAvatar)
+        val nameView = dialog.findViewById<android.widget.TextView>(R.id.userMenuName)
+        val closeBtn = dialog.findViewById<android.widget.TextView>(R.id.userMenuClose)
+
+        fun refreshUserMenu() {
+            nameView.text = prefs.getUserName()
+            val path = prefs.getUserIconPath()
+            if (path != null && java.io.File(path).exists()) {
+                val bmp = android.graphics.BitmapFactory.decodeFile(path)
+                if (bmp != null) {
+                    avatar.setImageBitmap(bmp)
+                    avatar.imageTintList = null
+                } else {
+                    avatar.setImageResource(R.drawable.ic_user)
+                    avatar.imageTintList = android.content.res.ColorStateList.valueOf(
+                        androidx.core.content.ContextCompat.getColor(this, R.color.win_text)
+                    )
+                }
+            } else {
+                avatar.setImageResource(R.drawable.ic_user)
+                avatar.imageTintList = android.content.res.ColorStateList.valueOf(
+                    androidx.core.content.ContextCompat.getColor(this, R.color.win_text)
+                )
+            }
+            updateUserProfileUi()
+        }
+
+        refreshUserMenu()
+
+        dialog.findViewById<android.widget.TextView>(R.id.infoDeviceType).text = "Tipe perangkat: Android TV"
+        dialog.findViewById<android.widget.TextView>(R.id.infoAndroid).text =
+            "Android: ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})"
+        dialog.findViewById<android.widget.TextView>(R.id.infoArch).text =
+            "Arsitektur: ${android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "Unknown"}"
+        dialog.findViewById<android.widget.TextView>(R.id.infoChipset).text =
+            "Chipset: ${getChipsetName()}"
+        dialog.findViewById<android.widget.TextView>(R.id.infoWifiModel).text =
+            "Model WiFi: ${android.os.Build.MODEL}"
+        dialog.findViewById<android.widget.TextView>(R.id.infoWifiName).text =
+            "WiFi: ${getWifiName()}"
+        dialog.findViewById<android.widget.TextView>(R.id.infoIp).text =
+            "IP: ${getLocalIp()}"
+
+        nameView.setOnClickListener { showEditUserNameDialog { refreshUserMenu() } }
+        avatar.setOnClickListener { userMenuDialog = dialog; pickUserImage.launch(arrayOf("image/*")) }
+        closeBtn.setOnClickListener { dialog.dismiss() }
+
+        userMenuDialog = dialog
+        dialog.setOnDismissListener { if (userMenuDialog === dialog) userMenuDialog = null }
+        dialog.show()
+        closeBtn.post { closeBtn.requestFocus() }
+    }
+
+    private fun showEditUserNameDialog(onDone: () -> Unit) {
+        val input = android.widget.EditText(this).apply {
+            setText(prefs.getUserName())
+            setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.win_text))
+            setHintTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.win_text_dim))
+            setSingleLine(true)
+            setSelection(text?.length ?: 0)
+        }
+        androidx.appcompat.app.AlertDialog.Builder(this, R.style.Theme_Win11TVLauncher_Dialog)
+            .setTitle("Ubah nama")
+            .setView(input)
+            .setPositiveButton("Simpan") { _, _ ->
+                val name = input.text?.toString()?.trim().orEmpty().ifBlank { "TV User" }
+                prefs.setUserName(name)
+                updateUserProfileUi()
+                onDone()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun handleUserImagePicked(uri: android.net.Uri) {
+        try {
+            contentResolver.takePersistableUriPermission(
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (_: Exception) { }
+        val file = java.io.File(filesDir, "user_avatar.jpg")
+        runCatching {
+            contentResolver.openInputStream(uri)?.use { input ->
+                java.io.FileOutputStream(file).use { out -> input.copyTo(out) }
+            }
+            prefs.setUserIconPath(file.absolutePath)
+            updateUserProfileUi()
+            val dialog = userMenuDialog
+            if (dialog != null && dialog.isShowing) {
+                val avatar = dialog.findViewById<com.google.android.material.imageview.ShapeableImageView>(R.id.userMenuAvatar)
+                val bmp = android.graphics.BitmapFactory.decodeFile(file.absolutePath)
+                if (bmp != null) {
+                    avatar.setImageBitmap(bmp)
+                    avatar.imageTintList = null
+                }
+            }
+        }.onFailure {
+            Toast.makeText(this, "Gagal memuat foto", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun getChipsetName(): String {
+        return runCatching {
+            val fromProp = listOf("ro.soc.model", "ro.board.platform", "ro.hardware")
+                .firstNotNullOfOrNull { key ->
+                    runCatching {
+                        val c = Class.forName("android.os.SystemProperties")
+                        val m = c.getMethod("get", String::class.java, String::class.java)
+                        (m.invoke(null, key, "") as? String)?.takeIf { it.isNotBlank() }
+                    }.getOrNull()
+                }
+            fromProp ?: android.os.Build.HARDWARE
+        }.getOrElse { android.os.Build.HARDWARE }
+    }
+
+    private fun getWifiName(): String {
+        return runCatching {
+            val wm = applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager
+            val info = wm.connectionInfo
+            val ssid = info?.ssid?.replace("\"", "") ?: ""
+            if (ssid.isBlank() || ssid == "<unknown ssid>") "Tidak terhubung / tidak diketahui" else ssid
+        }.getOrElse { "Tidak diketahui" }
+    }
+
+    private fun getLocalIp(): String {
+        return runCatching {
+            val wm = applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager
+            val ipInt = wm.connectionInfo?.ipAddress ?: 0
+            if (ipInt == 0) return@runCatching "Tidak tersedia"
+            String.format(
+                java.util.Locale.US, "%d.%d.%d.%d",
+                ipInt and 0xff, (ipInt shr 8) and 0xff, (ipInt shr 16) and 0xff, (ipInt shr 24) and 0xff
+            )
+        }.getOrElse { "Tidak tersedia" }
     }
 
     private fun showPowerOptions() {

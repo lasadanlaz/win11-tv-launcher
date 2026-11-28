@@ -1087,10 +1087,19 @@ class MainActivity : AppCompatActivity() {
         conn.setRequestProperty("Host", host)
         val sslFactory = javax.net.ssl.SSLSocketFactory.getDefault() as javax.net.ssl.SSLSocketFactory
         fun wrap(socket: java.net.Socket): java.net.Socket {
-            val s = sslFactory.createSocket(socket, host, port, true) as javax.net.ssl.SSLSocket
-            val params = s.sslParameters
-            params.serverNames = listOf(javax.net.ssl.SNIHostName(host))
-            s.sslParameters = params
+            val s = try {
+                val f = android.net.SSLCertificateSocketFactory.getDefault(7000) as android.net.SSLCertificateSocketFactory
+                val ss = f.createSocket(socket, host, port, true) as javax.net.ssl.SSLSocket
+                try { f.setHostname(ss, host) } catch (_: Throwable) {}
+                ss
+            } catch (_: Throwable) {
+                val ss = sslFactory.createSocket(socket, host, port, true) as javax.net.ssl.SSLSocket
+                val params = ss.sslParameters
+                params.serverNames = listOf(javax.net.ssl.SNIHostName(host))
+                ss.sslParameters = params
+                ss
+            }
+            try { s.startHandshake() } catch (_: Throwable) {}
             return s
         }
         conn.sslSocketFactory = object : javax.net.ssl.SSLSocketFactory() {

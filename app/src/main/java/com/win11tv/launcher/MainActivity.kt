@@ -85,6 +85,15 @@ class MainActivity : AppCompatActivity() {
         runCatching { unregisterReceiver(volumeReceiver) }
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            CircularIconFactory.clearCache()
+        } else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE) {
+            CircularIconFactory.trimMemory()
+        }
+    }
+
     private fun setupTaskbar() {
         binding.startButton.setOnClickListener { toggleStartMenu() }
         binding.startButton.onFocusChangeListener = focusScale(1.25f)

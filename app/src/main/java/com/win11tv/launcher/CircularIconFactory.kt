@@ -10,6 +10,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.util.LruCache
 import kotlin.math.max
 import kotlin.math.min
 
@@ -22,19 +23,32 @@ object CircularIconFactory {
         var n: Long = 0
     }
 
-    private val cache = HashMap<String, BitmapDrawable>()
+    private val maxCacheKb = ((Runtime.getRuntime().maxMemory() / 1024L).toInt() / 8).coerceIn(4 * 1024, 12 * 1024)
+    private val cache = object : LruCache<String, BitmapDrawable>(maxCacheKb) {
+        override fun sizeOf(key: String, value: BitmapDrawable): Int {
+            return (value.bitmap?.byteCount ?: 0) / 1024
+        }
+    }
 
     fun get(context: Context, app: AppItem, sizePx: Int): Drawable {
         val key = "${app.packageName}/${app.activityName}/$sizePx"
-        cache[key]?.let { return it }
+        synchronized(cache) { cache.get(key) }?.let { return it }
         val bitmap = render(app.icon, sizePx)
         val drawable = BitmapDrawable(context.resources, bitmap)
-        cache[key] = drawable
+        synchronized(cache) { cache.put(key, drawable) }
         return drawable
     }
 
+    fun trimMemory() {
+        synchronized(cache) { cache.trimToSize(cache.maxSize() / 2) }
+    }
+
+    fun clearCache() {
+        synchronized(cache) { cache.evictAll() }
+    }
+
     private fun render(source: Drawable, size: Int): Bitmap {
-        val srcSize = (size * 4).coerceAtLeast(64)
+        val srcSize = (size * 2).coerceAtLeast(64)
         val src = Bitmap.createBitmap(srcSize, srcSize, Bitmap.Config.ARGB_8888)
         val srcCanvas = Canvas(src)
         source.setBounds(0, 0, srcSize, srcSize)
@@ -119,6 +133,7 @@ object CircularIconFactory {
         val dstRect = RectF(left, top, left + dstW, top + dstH)
         canvas.drawBitmap(src, srcRect, dstRect, paint)
         canvas.restore()
+        src.recycle()
 
         return out
     }

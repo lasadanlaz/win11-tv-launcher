@@ -51,6 +51,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        System.setProperty("java.net.preferIPv4Stack", "true")
+        System.setProperty("java.net.preferIPv6Addresses", "false")
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -1056,10 +1058,49 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun httpGet(urlStr: String): String {
+        return runCatching { httpGetOnce(urlStr) }.getOrElse { e1 ->
+            runCatching { httpGetIpv4(urlStr) }.getOrElse { throw e1 }
+        }
+    }
+
+    private fun httpGetOnce(urlStr: String): String {
         val conn = java.net.URL(urlStr).openConnection() as java.net.HttpURLConnection
         conn.connectTimeout = 7000
         conn.readTimeout = 7000
         conn.setRequestProperty("User-Agent", "Win11TVLauncher/1.0")
+        return conn.inputStream.bufferedReader().readText()
+    }
+
+    private fun httpGetIpv4(urlStr: String): String {
+        val url = java.net.URL(urlStr)
+        val host = url.host
+        val ipv4 = java.net.InetAddress.getAllByName(host).firstOrNull { it is java.net.Inet4Address }
+            ?: throw java.io.IOException("No IPv4 for $host")
+        val ipUrl = java.net.URL(url.protocol, ipv4.hostAddress, url.port, url.file)
+        val conn = ipUrl.openConnection() as javax.net.ssl.HttpsURLConnection
+        conn.connectTimeout = 7000
+        conn.readTimeout = 7000
+        conn.setRequestProperty("User-Agent", "Win11TVLauncher/1.0")
+        conn.setRequestProperty("Host", host)
+        val sslFactory = javax.net.ssl.SSLSocketFactory.getDefault() as javax.net.ssl.SSLSocketFactory
+        conn.sslSocketFactory = object : javax.net.ssl.SSLSocketFactory() {
+            override fun getDefaultCipherSuites(): Array<String> = sslFactory.defaultCipherSuites
+            override fun getSupportedCipherSuites(): Array<String> = sslFactory.supportedCipherSuites
+            override fun createSocket(s: java.net.Socket?, h: String?, p: Int, a: Boolean): java.net.Socket {
+                val socket = sslFactory.createSocket(s, host, p, a) as javax.net.ssl.SSLSocket
+                val params = socket.sslParameters
+                params.serverNames = listOf(javax.net.ssl.SNIHostName(host))
+                socket.sslParameters = params
+                return socket
+            }
+            override fun createSocket(h: String?, p: Int): java.net.Socket = sslFactory.createSocket(ipv4, p)
+            override fun createSocket(h: String?, p: Int, lh: java.net.InetAddress?, lp: Int): java.net.Socket = sslFactory.createSocket(ipv4, p, lh, lp)
+            override fun createSocket(a: java.net.InetAddress?, p: Int): java.net.Socket = sslFactory.createSocket(ipv4, p)
+            override fun createSocket(a: java.net.InetAddress?, p: Int, la: java.net.InetAddress?, lp: Int): java.net.Socket = sslFactory.createSocket(ipv4, p, la, lp)
+        }
+        conn.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, session ->
+            javax.net.ssl.HttpsURLConnection.getDefaultHostnameVerifier().verify(host, session)
+        }
         return conn.inputStream.bufferedReader().readText()
     }
 

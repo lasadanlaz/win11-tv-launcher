@@ -1059,13 +1059,17 @@ class MainActivity : AppCompatActivity() {
                     setPadding(dp(16), dp(10), dp(16), dp(10))
                     background = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_panel)
                 }
+                tv.measure(android.view.View.MeasureSpec.UNSPECIFIED, android.view.View.MeasureSpec.UNSPECIFIED)
                 val popup = android.widget.PopupWindow(
                     tv,
                     android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
                     android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
                     false
-                ).apply { isOutsideTouchable = true; elevation = dp(8).toFloat() }
-                tv.measure(android.view.View.MeasureSpec.UNSPECIFIED, android.view.View.MeasureSpec.UNSPECIFIED)
+                ).apply {
+                    isOutsideTouchable = true
+                    isClippingEnabled = false
+                    elevation = dp(12).toFloat()
+                }
                 val anchor = binding.trayButton
                 var showErr: String? = null
                 val shown = runCatching {
@@ -1073,16 +1077,17 @@ class MainActivity : AppCompatActivity() {
                     val loc = IntArray(2)
                     anchor.getLocationOnScreen(loc)
                     val x = (loc[0] + anchor.width / 2 - tv.measuredWidth / 2).coerceAtLeast(dp(8))
-                    val y = (loc[1] - tv.measuredHeight - dp(8)).coerceAtLeast(dp(8))
+                    val y = (loc[1] - tv.measuredHeight - dp(12)).coerceAtLeast(dp(8))
                     android.util.Log.e("WIN11TV", "clearRecent popup loc=${loc[0]},${loc[1]} anchor=${anchor.width}x${anchor.height} pop=${tv.measuredWidth}x${tv.measuredHeight} xy=$x,$y")
-                    popup.showAtLocation(binding.root, android.view.Gravity.NO_GRAVITY, x, y)
+                    popup.showAtLocation(window.decorView, android.view.Gravity.NO_GRAVITY, x, y)
                     android.util.Log.e("WIN11TV", "clearRecent popup showing=${popup.isShowing}")
                     true
                 }.getOrElse { e -> showErr = e.message; android.util.Log.e("WIN11TV", "clearRecent popup err", e); false }
                 if (!shown) {
                     android.util.Log.e("WIN11TV", "clearRecent popup fallback err=$showErr")
-                    Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
-                } else {
+                }
+                Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+                if (shown) {
                     binding.root.postDelayed({ if (popup.isShowing) popup.dismiss() }, 10000)
                 }
             }, 500)

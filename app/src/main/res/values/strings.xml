@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Win11 TV Launcher</string>
+    <string name="start">Start</string>
+    <string name="search">Search</string>
+    <string name="pinned">Pinned</string>
+    <string name="recommended">Recommended</string>
+    <string name="all_apps">All apps</string>
+    <string name="power">Power</string>
+    <string name="settings">Settings</string>
+    <string name="search_apps">Type here to search</string>
+    <string name="no_apps">No apps found</string>
+    <string name="user_name">TV User</string>
+</resources>

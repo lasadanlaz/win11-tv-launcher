@@ -1,0 +1,17 @@
+<resources>
+    <color name="win_bg">#1A1F2B</color>
+    <color name="win_bg_top">#202636</color>
+    <color name="win_panel">#CC232938</color>
+    <color name="win_panel_solid">#F2232938</color>
+    <color name="win_panel_border">#40FFFFFF</color>
+    <color name="win_tile">#26FFFFFF</color>
+    <color name="win_tile_focus">#40FFFFFF</color>
+    <color name="win_accent">#60CDFF</color>
+    <color name="win_text">#FFFFFF</color>
+    <color name="win_text_secondary">#CCFFFFFF</color>
+    <color name="win_text_dim">#99FFFFFF</color>
+    <color name="win_taskbar">#CC1C2230</color>
+    <color name="win_divider">#26FFFFFF</color>
+    <color name="win_search_bg">#33FFFFFF</color>
+    <color name="black">#000000</color>
+</resources>

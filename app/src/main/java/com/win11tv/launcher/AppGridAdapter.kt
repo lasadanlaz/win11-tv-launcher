@@ -1,0 +1,47 @@
+package com.win11tv.launcher
+
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.recyclerview.widget.RecyclerView
+
+class AppGridAdapter(
+    private var items: List<AppItem>,
+    private val onClick: (AppItem) -> Unit
+) : RecyclerView.Adapter<AppGridAdapter.VH>() {
+
+    class VH(view: View) : RecyclerView.ViewHolder(view) {
+        val icon: ImageView = view.findViewById(R.id.appIcon)
+        val label: TextView = view.findViewById(R.id.appLabel)
+        val root: View = view.findViewById(R.id.appTile)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val view = LayoutInflater.from(parent.context)
+            .inflate(R.layout.item_app_tile, parent, false)
+        return VH(view)
+    }
+
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val item = items[position]
+        holder.icon.setImageDrawable(item.icon)
+        holder.label.text = item.label
+        holder.root.setOnClickListener { onClick(item) }
+        holder.root.onFocusChangeListener = View.OnFocusChangeListener { v, hasFocus ->
+            v.animate().scaleX(if (hasFocus) 1.08f else 1f)
+                .scaleY(if (hasFocus) 1.08f else 1f)
+                .setDuration(120)
+                .start()
+            v.isSelected = hasFocus
+        }
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    fun update(newItems: List<AppItem>) {
+        items = newItems
+        notifyDataSetChanged()
+    }
+}

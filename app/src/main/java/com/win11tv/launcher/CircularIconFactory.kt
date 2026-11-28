@@ -10,6 +10,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import kotlin.math.max
 import kotlin.math.min
 
 object CircularIconFactory {
@@ -73,13 +74,18 @@ object CircularIconFactory {
         }
 
         val dominant = buckets.values.maxByOrNull { it.n }
-        val bgColor = if (dominant != null && dominant.n > 0) {
+        val dominantColor = if (dominant != null && dominant.n > 0) {
             Color.rgb(
                 (dominant.r / dominant.n).toInt(),
                 (dominant.g / dominant.n).toInt(),
                 (dominant.b / dominant.n).toInt()
             )
         } else Color.WHITE
+
+        // Icons whose artwork has no background of its own (transparent padding
+        // around the logo) get a white disc so the original artwork stays visible.
+        val transparentBg = hasTransparentBackground(pixels, srcSize)
+        val bgColor = if (transparentBg) Color.WHITE else dominantColor
 
         val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
@@ -95,7 +101,13 @@ object CircularIconFactory {
 
         val contentW = (maxX - minX + 1).toFloat()
         val contentH = (maxY - minY + 1).toFloat()
-        val scale = size / min(contentW, contentH)
+        val scale = if (transparentBg) {
+            // Fit the whole logo inside the white disc.
+            (size * 0.92f) / max(contentW, contentH)
+        } else {
+            // Full-bleed artwork covers the whole disc.
+            size / min(contentW, contentH)
+        }
         val dstW = contentW * scale
         val dstH = contentH * scale
         val left = (size - dstW) / 2f
@@ -106,5 +118,22 @@ object CircularIconFactory {
         canvas.restore()
 
         return out
+    }
+
+    private fun hasTransparentBackground(pixels: IntArray, size: Int): Boolean {
+        val inset = 2
+        val step = (size / 24).coerceAtLeast(1)
+        var transparent = 0
+        var total = 0
+        var i = inset
+        while (i < size - inset) {
+            total += 4
+            if (Color.alpha(pixels[inset * size + i]) < 40) transparent++
+            if (Color.alpha(pixels[(size - 1 - inset) * size + i]) < 40) transparent++
+            if (Color.alpha(pixels[i * size + inset]) < 40) transparent++
+            if (Color.alpha(pixels[i * size + (size - 1 - inset)]) < 40) transparent++
+            i += step
+        }
+        return total > 0 && transparent.toFloat() / total > 0.6f
     }
 }

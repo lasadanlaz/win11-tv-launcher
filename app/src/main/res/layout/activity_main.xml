@@ -178,7 +178,8 @@
             android:id="@+id/startButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:background="@drawable/bg_taskbar_item"
+            android:background="@drawable/bg_taskbar_circle"
+            android:clipToOutline="true"
             android:src="@drawable/ic_windows"
             android:contentDescription="@string/start"
             android:focusable="true"
@@ -191,7 +192,8 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:layout_marginStart="4dp"
-            android:background="@drawable/bg_taskbar_item"
+            android:background="@drawable/bg_taskbar_circle"
+            android:clipToOutline="true"
             android:src="@drawable/ic_search"
             android:contentDescription="@string/search"
             android:focusable="true"
@@ -216,7 +218,8 @@
             android:id="@+id/settingsButton"
             android:layout_width="40dp"
             android:layout_height="40dp"
-            android:background="@drawable/bg_taskbar_item"
+            android:background="@drawable/bg_taskbar_circle"
+            android:clipToOutline="true"
             android:src="@drawable/ic_settings"
             android:contentDescription="@string/settings"
             android:focusable="true"
@@ -236,14 +239,14 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:textColor="@color/win_text"
-                android:textSize="12sp"
-                android:text="28/11/2026" />
+                android:textSize="14sp"
+                android:text="28/11/26" />
             <TextView
                 android:id="@+id/clockTime"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:textColor="@color/win_text"
-                android:textSize="12sp"
+                android:textSize="14sp"
                 android:text="10:30 PM" />
         </LinearLayout>
     </LinearLayout>

@@ -206,7 +206,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateClock() {
         val now = Date()
         binding.clockTime.text = SimpleDateFormat("h:mm a", Locale.getDefault()).format(now)
-        binding.clockDate.text = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(now)
+        binding.clockDate.text = SimpleDateFormat("dd/MM/yy", Locale.getDefault()).format(now)
     }
 
     private fun openSearch() {

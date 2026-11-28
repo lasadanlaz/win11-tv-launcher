@@ -37,4 +37,10 @@
     <color name="pin_dialog_background">#F21F2430</color>
     <color name="pin_dialog_text_color_disabled">#66FFFFFF</color>
     <color name="pin_dialog_text_color_enabled">#FFFFFFFF</color>
+    <!-- Search/action accents -->
+    <color name="lb_default_search_color">#FF60CDFF</color>
+    <color name="lb_search_bar_hint">#99FFFFFF</color>
+    <color name="lb_search_bar_hint_speech_mode">#66FFFFFF</color>
+    <color name="lb_search_bar_text">#FFFFFFFF</color>
+    <color name="lb_search_bar_text_speech_mode">#FFFFFFFF</color>
 </resources>

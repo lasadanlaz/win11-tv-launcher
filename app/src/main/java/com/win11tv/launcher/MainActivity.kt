@@ -88,8 +88,7 @@ class MainActivity : AppCompatActivity() {
         binding.startButton.onFocusChangeListener = focusScale(1.25f)
         binding.searchButton.setOnClickListener { openSearch() }
         binding.searchButton.onFocusChangeListener = focusScale(1.1f)
-        binding.settingsButton.setOnClickListener { openSettings() }
-        binding.settingsButton.onFocusChangeListener = focusScale(1.1f)
+
         binding.trayButton.setOnClickListener { showTrayMenu() }
         binding.trayButton.onFocusChangeListener = focusScale(1.1f)
         binding.wifiButton.setOnClickListener { showWifiStatus() }

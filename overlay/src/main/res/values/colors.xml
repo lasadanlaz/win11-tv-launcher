@@ -27,4 +27,5 @@
     <color name="setup_list_item_background_focused_blue">#3360CDFF</color>
     <color name="setup_list_item_focused">#FFFFFFFF</color>
     <color name="setup_list_item_icon_focused">#FFFFFFFF</color>
+    <color name="lb_preference_decor_list_background">#00000000</color>
 </resources>

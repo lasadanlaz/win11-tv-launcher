@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Slightly more breathing room for a card-like feel -->
+    <dimen name="lb_preference_item_padding_start">24dp</dimen>
+    <dimen name="lb_preference_item_padding_end">24dp</dimen>
+    <dimen name="lb_preference_item_text_space_top">14dp</dimen>
+    <dimen name="lb_preference_item_text_space_bottom">14dp</dimen>
+    <dimen name="lb_preference_item_icon_size">28dp</dimen>
+    <dimen name="lb_preference_item_icon_margin_end">16dp</dimen>
+    <dimen name="lb_preference_item_primary_text_size">16sp</dimen>
+    <dimen name="lb_preference_item_secondary_text_size">13sp</dimen>
+    <dimen name="lb_preference_category_padding_top">14dp</dimen>
+    <dimen name="lb_preference_category_padding_bottom">8dp</dimen>
+    <dimen name="lb_rounded_rect_corner_radius">10dp</dimen>
+</resources>

@@ -658,7 +658,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         fun bind(id: Int, action: () -> Unit) {
-            val b = view.findViewById<android.widget.ImageButton>(id)
+            val b = view.findViewById<View>(id)
             b.setOnClickListener { popup.dismiss(); action() }
             b.onFocusChangeListener = focusScale(1.1f)
         }

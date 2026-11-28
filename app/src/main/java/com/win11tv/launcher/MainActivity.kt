@@ -243,15 +243,20 @@ class MainActivity : AppCompatActivity() {
         val left = (startLoc[0] - overlayLoc[0]).coerceAtLeast(0)
         val right = (appsLoc[0] - overlayLoc[0] + binding.taskbarApps.width).coerceAtLeast(left + 300)
         val cardWidth = (right - left).coerceAtLeast(300)
+        val density = resources.displayMetrics.density
+        val overlayH = if (binding.startMenuOverlay.height > 0) binding.startMenuOverlay.height else resources.displayMetrics.heightPixels
+        val bottomMargin = (84 * density).toInt()
+        val topMargin = (24 * density).toInt()
+        val maxCardH = (overlayH - bottomMargin - topMargin).coerceAtLeast((320 * density).toInt())
         val lp = binding.startMenuCard.layoutParams as android.widget.FrameLayout.LayoutParams
         lp.marginStart = left
         lp.width = cardWidth
+        lp.height = maxCardH
         lp.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.START
         binding.startMenuCard.layoutParams = lp
 
-        val density = resources.displayMetrics.density
         val cardPadding = (48 * density).toInt()
-        val cellWidth = (100 * density).toInt()
+        val cellWidth = (72 * density).toInt()
         val span = ((cardWidth - cardPadding) / cellWidth).coerceAtLeast(2)
         (binding.pinnedApps.layoutManager as? GridLayoutManager)?.spanCount = span
 

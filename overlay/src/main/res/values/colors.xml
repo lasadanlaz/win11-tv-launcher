@@ -28,4 +28,6 @@
     <color name="setup_list_item_focused">#FFFFFFFF</color>
     <color name="setup_list_item_icon_focused">#FFFFFFFF</color>
     <color name="lb_preference_decor_list_background">#00000000</color>
+    <color name="legacy_app_item_background">#14FFFFFF</color>
+    <color name="pin_number_picker_focused_background">#3360CDFF</color>
 </resources>

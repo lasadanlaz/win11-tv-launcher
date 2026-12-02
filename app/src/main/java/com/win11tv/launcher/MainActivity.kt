@@ -960,7 +960,7 @@ class MainActivity : AppCompatActivity() {
         val url = "https://api.open-meteo.com/v1/forecast?latitude=-6.8803&longitude=109.0123" +
             "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation," +
             "weather_code,cloud_cover,wind_speed_10m,wind_direction_10m" +
-            "&hourly=temperature_2m,weather_code,precipitation_probability" +
+            "&hourly=temperature_2m,weather_code,cloud_cover,precipitation" +
             "&timezone=Asia%2FJakarta&forecast_days=2"
         val root = org.json.JSONObject(httpGet(url))
         val cur = root.getJSONObject("current")
@@ -985,6 +985,8 @@ class MainActivity : AppCompatActivity() {
             val times = hourly.optJSONArray("time")
             val temps = hourly.optJSONArray("temperature_2m")
             val codes = hourly.optJSONArray("weather_code")
+            val clouds = hourly.optJSONArray("cloud_cover")
+            val precs = hourly.optJSONArray("precipitation")
             if (times != null && temps != null && codes != null) {
                 val currentHour = if (timeStr.length >= 13) timeStr.substring(0, 13) + ":00" else timeStr
                 var start = 0
@@ -998,12 +1000,14 @@ class MainActivity : AppCompatActivity() {
                     val t = times.optString(i)
                     val label = runCatching { hourFmt.format(inFmt.parse(t)!!) }.getOrDefault("")
                     val c = codes.optInt(i, 0)
+                    val cl = clouds?.optInt(i, 0) ?: 0
+                    val pr = precs?.optDouble(i, 0.0) ?: 0.0
                     hours.add(
                         WeatherHour(
                             label,
                             Math.round(temps.optDouble(i, 0.0)).toInt(),
-                            wmoDescription(c),
-                            wmoEmoji(c)
+                            describeCurrent(c, cl, pr),
+                            currentEmoji(c, cl, pr)
                         )
                     )
                 }
@@ -1017,7 +1021,7 @@ class MainActivity : AppCompatActivity() {
             temp = temp,
             feels = feels,
             desc = describeCurrent(code, cloud, precip),
-            emoji = wmoEmoji(code),
+            emoji = currentEmoji(code, cloud, precip),
             humidity = "$humidity%",
             wind = "${Math.round(wind)} km/j • ${windDirection(windDeg)}",
             cloud = cloud,
@@ -1106,6 +1110,17 @@ class MainActivity : AppCompatActivity() {
             cloud >= 60 -> "Berawan"
             cloud >= 25 -> "Cerah Berawan"
             else -> "Cerah"
+        }
+    }
+
+    private fun currentEmoji(code: Int, cloud: Int, precip: Double): String {
+        if (code in 95..99) return wmoEmoji(code)
+        if (code in 45..48) return wmoEmoji(code)
+        if (code >= 51 && precip >= 0.2) return wmoEmoji(code)
+        return when {
+            cloud >= 85 -> "☁"
+            cloud >= 25 -> "⛅"
+            else -> "☀"
         }
     }
 

@@ -1246,11 +1246,66 @@ class MainActivity : AppCompatActivity() {
             AppOptionsDialog.Option("Shutdown") { doShutdown() },
             AppOptionsDialog.Option("Reboot") { doReboot() },
             AppOptionsDialog.Option("Sleep") { doSleep() },
+            AppOptionsDialog.Option(cursorSizeLabel()) { showCursorSizeOptions() },
             AppOptionsDialog.Option("Atur posisi taskbar") { enterTaskbarAdjustMode() },
             AppOptionsDialog.Option("Wallpaper sistem") { applySystemWallpaper(force = true) },
             AppOptionsDialog.Option("Close") { hideStartMenu() }
         )
         AppOptionsDialog.show(this, "Power & Options", options)
+    }
+
+    private fun cursorSizeLabel(): String =
+        if (getCursorSize() == 1) "Ukuran kursor: Kecil" else "Ukuran kursor: Sedang"
+
+    private fun getCursorSize(): Int = runCatching {
+        Settings.Secure.getInt(contentResolver, "accessibility_large_pointer_icon", 0)
+    }.getOrDefault(0)
+
+    private fun showCursorSizeOptions() {
+        val current = getCursorSize()
+        val options = listOf(
+            AppOptionsDialog.Option(if (current == 0) "\u2713 Sedang" else "Sedang") { applyCursorSize(0) },
+            AppOptionsDialog.Option(if (current == 1) "\u2713 Kecil" else "Kecil") { applyCursorSize(1) },
+            AppOptionsDialog.Option("Close") { }
+        )
+        AppOptionsDialog.show(this, "Ukuran kursor", options)
+    }
+
+    private fun applyCursorSize(value: Int) {
+        Thread {
+            val ok = runCatching {
+                Runtime.getRuntime().exec(
+                    arrayOf("su", "-c", "settings put secure accessibility_large_pointer_icon $value")
+                ).waitFor() == 0
+            }.getOrDefault(false)
+            runOnUiThread {
+                if (!ok) {
+                    Toast.makeText(this, "Gagal mengubah ukuran kursor (root diperlukan)", Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+                forcePointerReload()
+                Toast.makeText(this, "Ukuran kursor disimpan", Toast.LENGTH_SHORT).show()
+                AppOptionsDialog.show(
+                    this, "Terapkan sekarang?",
+                    listOf(
+                        AppOptionsDialog.Option("Reboot sekarang") { doReboot() },
+                        AppOptionsDialog.Option("Nanti") { }
+                    )
+                )
+            }
+        }.start()
+    }
+
+    /** Forces InputManager to reload the system pointer icon (TYPE_TEXT -> TYPE_DEFAULT). */
+    private fun forcePointerReload() {
+        runCatching {
+            val imClass = Class.forName("android.hardware.input.InputManager")
+            val im = imClass.getMethod("getInstance").invoke(null)
+            val setType = imClass.getMethod("setPointerIconType", Int::class.javaPrimitiveType)
+            setType.invoke(im, 1008) // PointerIcon.TYPE_TEXT
+            Thread.sleep(80)
+            setType.invoke(im, 1000) // PointerIcon.TYPE_DEFAULT
+        }
     }
 
     private fun ensureSystemWallpaper() {

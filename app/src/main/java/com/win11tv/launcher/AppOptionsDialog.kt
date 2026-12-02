@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.Window
 import android.view.WindowManager
 import android.widget.LinearLayout
@@ -61,6 +62,19 @@ object AppOptionsDialog {
                     if (!ready) return@setOnClickListener
                     dialog.dismiss()
                     option.action()
+                }
+                setOnTouchListener { _, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> true
+                        MotionEvent.ACTION_UP -> {
+                            if (ready) {
+                                dialog.dismiss()
+                                option.action()
+                            }
+                            true
+                        }
+                        else -> true
+                    }
                 }
             }
             itemsContainer.addView(item)

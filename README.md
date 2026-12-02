@@ -8,6 +8,7 @@ Launcher Android TV bergaya Windows 11, dibuat dengan Kotlin + ViewBinding.
 - Start menu dengan pinned apps, recommended, user, dan power/options
 - Taskbar dengan tombol Start, search, pinned app cepat, tombol All Apps, settings, jam & tanggal
 - Flyout volume portrait di atas ikon speaker: bisa digeser (sentuh/remote), mute, gaya Start menu
+- Cuaca realtime dari Open-Meteo (suhu, mendung/awan, kelembapan, angin) + fallback BMKG, refresh tiap 10 menit
 - Daftar semua aplikasi (All Apps) dengan pencarian
 - Navigasi ramah remote/DPAD Android TV (focus scale/selector)
 - Mendukung intent `HOME`, `LEANBACK_LAUNCHER`, dan `LAUNCHER`

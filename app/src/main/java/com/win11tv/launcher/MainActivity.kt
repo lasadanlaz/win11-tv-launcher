@@ -49,6 +49,15 @@ class MainActivity : AppCompatActivity() {
             updateVolumeIcon()
         }
     }
+    private val weatherHandler = Handler(Looper.getMainLooper())
+    private val weatherTick = object : Runnable {
+        override fun run() {
+            if (binding.weatherOverlay.visibility == View.VISIBLE) {
+                loadWeather()
+                weatherHandler.postDelayed(this, WEATHER_REFRESH_MS)
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         System.setProperty("java.net.preferIPv4Stack", "true")
@@ -886,6 +895,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun hideWeather() {
+        weatherHandler.removeCallbacks(weatherTick)
         binding.weatherOverlay.visibility = View.GONE
     }
 
@@ -893,16 +903,22 @@ class MainActivity : AppCompatActivity() {
         hideStartMenu()
         binding.weatherOverlay.visibility = View.VISIBLE
         binding.weatherTitle.text = "Cuaca"
-        binding.weatherUpdated.text = "BMKG • memuat..."
+        binding.weatherClose.requestFocus()
+        loadWeather()
+        weatherHandler.removeCallbacks(weatherTick)
+        weatherHandler.postDelayed(weatherTick, WEATHER_REFRESH_MS)
+    }
+
+    private fun loadWeather() {
+        binding.weatherUpdated.text = "Open-Meteo • memuat..."
         binding.weatherStatus.visibility = View.VISIBLE
         binding.weatherStatus.text = "Memuat data cuaca realtime..."
         binding.weatherContent.visibility = View.GONE
         binding.weatherContent.removeAllViews()
-        binding.weatherClose.requestFocus()
 
         Thread {
-            val result = runCatching { fetchBmkgWeather() }.getOrElse {
-                BmkgWeather(error = it.message ?: "Gagal memuat cuaca")
+            val result = runCatching { fetchWeather() }.getOrElse {
+                WeatherData(error = it.message ?: "Gagal memuat cuaca")
             }
             runOnUiThread {
                 if (binding.weatherOverlay.visibility != View.VISIBLE) return@runOnUiThread
@@ -911,33 +927,109 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
-    private data class BmkgHour(val time: String, val temp: Int, val desc: String, val code: Int)
-    private data class BmkgWeather(
+    private data class WeatherHour(val time: String, val temp: Int, val desc: String, val emoji: String)
+    private data class WeatherData(
         val location: String = "Siasem, Wanasari · Brebes",
+        val source: String = "Open-Meteo",
         val updated: String = "",
         val temp: Int = 0,
+        val feels: Int? = null,
         val desc: String = "",
-        val code: Int = 0,
+        val emoji: String = "☁",
         val humidity: String = "-",
         val wind: String = "-",
-        val hours: List<BmkgHour> = emptyList(),
+        val cloud: Int? = null,
+        val hours: List<WeatherHour> = emptyList(),
         val error: String? = null
     )
 
-    private fun fetchBmkgWeather(): BmkgWeather {
-        return runCatching { fetchBmkgWeatherDirect() }.getOrElse { e1 ->
-            runCatching { fetchBmkgWeatherMirror() }.getOrElse { e2 ->
-                BmkgWeather(error = "${e1.message} | mirror: ${e2.message}")
+    private fun fetchWeather(): WeatherData {
+        return runCatching { fetchOpenMeteo() }.getOrElse { e1 ->
+            runCatching { fetchBmkgForecast() }.getOrElse { e2 ->
+                WeatherData(error = "Open-Meteo: ${e1.message} | BMKG: ${e2.message}")
             }
         }
     }
 
-    private fun fetchBmkgWeatherDirect(): BmkgWeather {
+    /**
+     * Open-Meteo "current" is model analysis refreshed every 15 minutes.
+     * It also reports cloud cover, which is far more reliable for "mendung"
+     * than the BMKG hourly forecast.
+     */
+    private fun fetchOpenMeteo(): WeatherData {
+        val url = "https://api.open-meteo.com/v1/forecast?latitude=-6.8803&longitude=109.0123" +
+            "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation," +
+            "weather_code,cloud_cover,wind_speed_10m,wind_direction_10m" +
+            "&hourly=temperature_2m,weather_code,precipitation_probability" +
+            "&timezone=Asia%2FJakarta&forecast_days=2"
+        val root = org.json.JSONObject(httpGet(url))
+        val cur = root.getJSONObject("current")
+
+        val temp = Math.round(cur.optDouble("temperature_2m", 0.0)).toInt()
+        val feels = Math.round(cur.optDouble("apparent_temperature", 0.0)).toInt()
+        val code = cur.optInt("weather_code", 0)
+        val cloud = cur.optInt("cloud_cover", 0)
+        val precip = cur.optDouble("precipitation", 0.0)
+        val humidity = cur.optInt("relative_humidity_2m", 0)
+        val wind = cur.optDouble("wind_speed_10m", 0.0)
+        val windDeg = cur.optInt("wind_direction_10m", 0)
+
+        val inFmt = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm", java.util.Locale.US)
+        val hourFmt = java.text.SimpleDateFormat("HH.mm", java.util.Locale("id", "ID"))
+        val timeStr = cur.optString("time")
+        val updated = runCatching { hourFmt.format(inFmt.parse(timeStr)!!) + " WIB" }.getOrDefault(timeStr)
+
+        val hours = mutableListOf<WeatherHour>()
+        val hourly = root.optJSONObject("hourly")
+        if (hourly != null) {
+            val times = hourly.optJSONArray("time")
+            val temps = hourly.optJSONArray("temperature_2m")
+            val codes = hourly.optJSONArray("weather_code")
+            if (times != null && temps != null && codes != null) {
+                val currentHour = if (timeStr.length >= 13) timeStr.substring(0, 13) + ":00" else timeStr
+                var start = 0
+                for (i in 0 until times.length()) {
+                    if (times.optString(i) >= currentHour) {
+                        start = i
+                        break
+                    }
+                }
+                for (i in start until minOf(times.length(), start + 8)) {
+                    val t = times.optString(i)
+                    val label = runCatching { hourFmt.format(inFmt.parse(t)!!) }.getOrDefault("")
+                    val c = codes.optInt(i, 0)
+                    hours.add(
+                        WeatherHour(
+                            label,
+                            Math.round(temps.optDouble(i, 0.0)).toInt(),
+                            wmoDescription(c),
+                            wmoEmoji(c)
+                        )
+                    )
+                }
+            }
+        }
+
+        return WeatherData(
+            location = "Siasem, Wanasari · Brebes",
+            source = "Open-Meteo",
+            updated = updated,
+            temp = temp,
+            feels = feels,
+            desc = describeCurrent(code, cloud, precip),
+            emoji = wmoEmoji(code),
+            humidity = "$humidity%",
+            wind = "${Math.round(wind)} km/j • ${windDirection(windDeg)}",
+            cloud = cloud,
+            hours = hours
+        )
+    }
+
+    private fun fetchBmkgForecast(): WeatherData {
         val json = httpGet("https://api.bmkg.go.id/publik/prakiraan-cuaca?adm4=33.29.08.2013")
         val root = org.json.JSONObject(json)
-        val dataArr = root.getJSONArray("data")
-        val data0 = dataArr.getJSONObject(0)
-        val lokasi = data0.optJSONObject("lokasi") ?: root.optJSONObject("lokasi") ?: org.json.JSONObject()
+        val data0 = root.getJSONArray("data").getJSONObject(0)
+        val lokasi = data0.optJSONObject("lokasi") ?: org.json.JSONObject()
         val locName = listOf(lokasi.optString("desa"), lokasi.optString("kecamatan"), lokasi.optString("kotkab"))
             .filter { it.isNotBlank() }.joinToString(", ")
         val cuacaArr = data0.getJSONArray("cuaca")
@@ -946,7 +1038,13 @@ class MainActivity : AppCompatActivity() {
             val dayArr = cuacaArr.optJSONArray(i) ?: continue
             for (j in 0 until dayArr.length()) all.add(dayArr.getJSONObject(j))
         }
-        if (all.isEmpty()) return BmkgWeather(location = locName.ifBlank { "Siasem, Wanasari · Brebes" }, error = "Data cuaca kosong")
+        if (all.isEmpty()) {
+            return WeatherData(
+                location = locName.ifBlank { "Siasem, Wanasari · Brebes" },
+                source = "BMKG",
+                error = "Data cuaca kosong"
+            )
+        }
 
         val now = System.currentTimeMillis()
         val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
@@ -957,7 +1055,10 @@ class MainActivity : AppCompatActivity() {
             val dt = item.optString("utc_datetime", item.optString("datetime"))
             val ms = runCatching { fmt.parse(dt.replace('T', ' ').removeSuffix("Z").trim())?.time ?: Long.MAX_VALUE }.getOrDefault(Long.MAX_VALUE)
             val diff = kotlin.math.abs(ms - now)
-            if (diff < best) { best = diff; cur = item }
+            if (diff < best) {
+                best = diff
+                cur = item
+            }
         }
 
         val localFmtIn = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
@@ -973,79 +1074,90 @@ class MainActivity : AppCompatActivity() {
         }.take(8).map { item ->
             val lt = item.optString("local_datetime", "")
             val h = runCatching { hourFmt.format(localFmtIn.parse(lt.replace('T', ' '))!!) }.getOrDefault("")
-            BmkgHour(h, item.optInt("t"), item.optString("weather_desc"), item.optInt("weather"))
+            val c = item.optInt("weather")
+            WeatherHour(h, item.optInt("t"), item.optString("weather_desc"), bmkgEmoji(c))
         }
 
-        return BmkgWeather(
+        val code = cur.optInt("weather")
+        return WeatherData(
             location = locName.ifBlank { "Siasem, Wanasari · Brebes" },
+            source = "BMKG",
             updated = updated,
             temp = cur.optInt("t"),
             desc = cur.optString("weather_desc"),
-            code = cur.optInt("weather"),
+            emoji = bmkgEmoji(code),
             humidity = "${cur.optInt("hu")}%",
             wind = "${cur.optDouble("ws", 0.0).toInt()} km/j • ${cur.optString("wd")}",
             hours = hours
         )
     }
 
-    private fun fetchBmkgWeatherMirror(): BmkgWeather {
-        val json = httpGet("https://bmkg-api.dhanypedia.com/v1/weather/33.29.08.2013")
-        val root = org.json.JSONObject(json)
-        val data = root.getJSONObject("data")
-        val loc = data.optJSONObject("location") ?: org.json.JSONObject()
-        val locName = listOf(loc.optString("village"), loc.optString("subdistrict"), loc.optString("district"))
-            .filter { it.isNotBlank() }.joinToString(", ")
-        val forecast = data.getJSONArray("forecast")
-        val all = mutableListOf<org.json.JSONObject>()
-        for (i in 0 until forecast.length()) {
-            val entries = forecast.getJSONObject(i).optJSONArray("entries") ?: continue
-            for (j in 0 until entries.length()) all.add(entries.getJSONObject(j))
-        }
-        if (all.isEmpty()) return BmkgWeather(location = locName.ifBlank { "Siasem, Wanasari · Brebes" }, error = "Data cuaca kosong")
-
-        val now = System.currentTimeMillis()
-        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
-        fmt.timeZone = java.util.TimeZone.getTimeZone("UTC")
-        var cur = all.first()
-        var best = Long.MAX_VALUE
-        for (item in all) {
-            val dt = item.optString("utc_datetime", item.optString("datetime"))
-            val ms = runCatching { fmt.parse(dt.replace('T', ' ').removeSuffix("Z").trim())?.time ?: Long.MAX_VALUE }.getOrDefault(Long.MAX_VALUE)
-            val diff = kotlin.math.abs(ms - now)
-            if (diff < best) { best = diff; cur = item }
-        }
-
-        val localFmtIn = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
-        val localFmtOut = java.text.SimpleDateFormat("EEE, dd MMM HH.mm", java.util.Locale("id", "ID"))
-        val hourFmt = java.text.SimpleDateFormat("HH.mm", java.util.Locale("id", "ID"))
-        val curLocal = cur.optString("local_datetime", "")
-        val updated = runCatching { localFmtOut.format(localFmtIn.parse(curLocal.replace('T', ' '))!!) + " WIB" }.getOrDefault(curLocal)
-
-        val hours = all.filter { item ->
-            val dt = item.optString("utc_datetime", item.optString("datetime"))
-            val ms = runCatching { fmt.parse(dt.replace('T', ' ').removeSuffix("Z").trim())?.time ?: 0L }.getOrDefault(0L)
-            ms >= now - 3_600_000L
-        }.take(8).map { item ->
-            val lt = item.optString("local_datetime", "")
-            val h = runCatching { hourFmt.format(localFmtIn.parse(lt.replace('T', ' '))!!) }.getOrDefault("")
-            BmkgHour(h, item.optInt("temperature_c", item.optInt("t")), item.optString("weather", item.optString("weather_desc")), item.optInt("weather_code", item.optInt("weather")))
-        }
-
-        return BmkgWeather(
-            location = locName.ifBlank { "Siasem, Wanasari · Brebes" },
-            updated = updated,
-            temp = cur.optInt("temperature_c", cur.optInt("t")),
-            desc = cur.optString("weather", cur.optString("weather_desc")),
-            code = cur.optInt("weather_code", cur.optInt("weather")),
-            humidity = "${cur.optInt("humidity_pct", cur.optInt("hu"))}%",
-            wind = "${cur.optDouble("wind_speed_kmh", cur.optDouble("ws", 0.0)).toInt()} km/j • ${cur.optString("wind_direction", cur.optString("wd"))}",
-            hours = hours
-        )
+    private fun windDirection(deg: Int): String {
+        val dirs = arrayOf("U", "TL", "T", "TG", "S", "BD", "B", "BL")
+        return dirs[((((deg % 360) + 360) % 360 + 22) / 45) % 8]
     }
 
-    private fun renderWeather(w: BmkgWeather) {
+    private fun describeCurrent(code: Int, cloud: Int, precip: Double): String {
+        if (code in 95..99) return wmoDescription(code)
+        if (code in 45..48) return wmoDescription(code)
+        if (code >= 51 && precip >= 0.2) return wmoDescription(code)
+        return when {
+            cloud >= 85 -> "Mendung"
+            cloud >= 60 -> "Berawan"
+            cloud >= 25 -> "Cerah Berawan"
+            else -> "Cerah"
+        }
+    }
+
+    private fun wmoDescription(code: Int): String = when (code) {
+        0 -> "Cerah"
+        1 -> "Cerah Berawan"
+        2 -> "Berawan"
+        3 -> "Mendung"
+        45, 48 -> "Kabut"
+        51, 53, 55 -> "Gerimis"
+        56, 57 -> "Gerimis beku"
+        61 -> "Hujan ringan"
+        63 -> "Hujan sedang"
+        65 -> "Hujan lebat"
+        66, 67 -> "Hujan beku"
+        71, 73, 75 -> "Hujan salju"
+        77 -> "Butiran salju"
+        80 -> "Hujan ringan"
+        81 -> "Hujan sedang"
+        82 -> "Hujan lebat"
+        85, 86 -> "Hujan salju"
+        95 -> "Badai petir"
+        96, 99 -> "Badai petir + es"
+        else -> "Berawan"
+    }
+
+    private fun wmoEmoji(code: Int): String = when (code) {
+        0 -> "☀"
+        1, 2 -> "⛅"
+        3 -> "☁"
+        45, 48 -> "🌫"
+        51, 53, 55, 56, 57 -> "🌦"
+        61, 63, 80, 81 -> "🌧"
+        65, 82, 95, 96, 99 -> "⛈"
+        71, 73, 75, 77, 85, 86 -> "❄"
+        else -> "☁"
+    }
+
+    private fun bmkgEmoji(code: Int): String = when (code) {
+        0 -> "☀"
+        1, 2 -> "⛅"
+        3, 4 -> "☁"
+        5, 10, 45 -> "🌫"
+        60, 61 -> "🌦"
+        63 -> "🌧"
+        80, 95, 96, 97 -> "⛈"
+        else -> if (code >= 60) "🌧" else "☁"
+    }
+
+    private fun renderWeather(w: WeatherData) {
         binding.weatherStatus.visibility = View.GONE
-        binding.weatherUpdated.text = if (w.error != null) "BMKG • gagal" else "BMKG • ${w.updated}"
+        binding.weatherUpdated.text = if (w.error != null) "${w.source} • gagal" else "${w.source} • ${w.updated}"
         binding.weatherContent.visibility = View.VISIBLE
         binding.weatherContent.removeAllViews()
         val ctx = this
@@ -1067,10 +1179,15 @@ class MainActivity : AppCompatActivity() {
         tempRow.addView(android.widget.TextView(ctx).apply { this.text = "${w.temp}°"; setTextColor(text); textSize = 42f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
         tempRow.addView(android.widget.TextView(ctx).apply { this.text = "C"; setTextColor(secondary); textSize = 16f; setPadding(0, dp(8), 0, 0) })
         left.addView(tempRow)
-        left.addView(android.widget.TextView(ctx).apply { this.text = w.desc; setTextColor(text); textSize = 15f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
+        left.addView(android.widget.TextView(ctx).apply {
+            this.text = if (w.feels != null) "${w.desc} · terasa ${w.feels}°" else w.desc
+            setTextColor(text)
+            textSize = 15f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
         top.addView(left)
         top.addView(android.widget.TextView(ctx).apply {
-            this.text = weatherEmoji(w.code)
+            this.text = w.emoji
             textSize = 40f
             setTextColor(accent)
             gravity = android.view.Gravity.CENTER
@@ -1085,13 +1202,14 @@ class MainActivity : AppCompatActivity() {
             return android.widget.LinearLayout(ctx).apply {
                 orientation = android.widget.LinearLayout.VERTICAL
                 background = androidx.core.content.ContextCompat.getDrawable(ctx, R.drawable.bg_taskbar_item)
-                setPadding(dp(12), dp(10), dp(12), dp(10))
-                layoutParams = android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also { it.marginEnd = dp(8) }
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                layoutParams = android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also { it.marginEnd = dp(6) }
                 addView(android.widget.TextView(ctx).apply { this.text = label; setTextColor(secondary); textSize = 11f })
-                addView(android.widget.TextView(ctx).apply { this.text = value; setTextColor(text); textSize = 14f; setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(0, dp(2), 0, 0) })
+                addView(android.widget.TextView(ctx).apply { this.text = value; setTextColor(text); textSize = 13f; setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(0, dp(2), 0, 0) })
             }
         }
         tiles.addView(tile("Kelembapan", w.humidity))
+        if (w.cloud != null) tiles.addView(tile("Awan", "${w.cloud}%"))
         val windTile = tile("Angin", w.wind)
         (windTile.layoutParams as android.widget.LinearLayout.LayoutParams).marginEnd = 0
         tiles.addView(windTile)
@@ -1103,31 +1221,19 @@ class MainActivity : AppCompatActivity() {
                 setTextColor(secondary); textSize = 11f; setPadding(0, dp(14), 0, dp(8))
             })
             val row = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
-            w.hours.take(4).forEachIndexed { idx, h ->
+            w.hours.take(4).forEach { h ->
                 val item = android.widget.LinearLayout(ctx).apply {
                     orientation = android.widget.LinearLayout.VERTICAL
                     gravity = android.view.Gravity.CENTER_HORIZONTAL
                     layoutParams = android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 }
                 item.addView(android.widget.TextView(ctx).apply { this.text = h.time; setTextColor(secondary); textSize = 11f })
-                item.addView(android.widget.TextView(ctx).apply { this.text = weatherEmoji(h.code); textSize = 20f; setPadding(0, dp(4), 0, dp(4)) })
+                item.addView(android.widget.TextView(ctx).apply { this.text = h.emoji; textSize = 20f; setPadding(0, dp(4), 0, dp(4)) })
                 item.addView(android.widget.TextView(ctx).apply { this.text = "${h.temp}°"; setTextColor(text); textSize = 13f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
                 row.addView(item)
             }
             binding.weatherContent.addView(row)
         }
-    }
-
-    private fun weatherEmoji(code: Int): String = when (code) {
-        0 -> "☀"
-        1, 2 -> "⛅"
-        3 -> "☁"
-        4 -> "☁"
-        5, 10, 45 -> "🌫"
-        60, 61 -> "🌦"
-        63 -> "🌧"
-        80, 95, 96, 97 -> "⛈"
-        else -> if (code >= 60) "🌧" else "☁"
     }
 
     private fun httpGet(urlStr: String): String {
@@ -1672,5 +1778,9 @@ class MainActivity : AppCompatActivity() {
             hideStartMenu()
         }
         // Launcher: do not leave home.
+    }
+
+    companion object {
+        private const val WEATHER_REFRESH_MS = 10 * 60 * 1000L
     }
 }

@@ -1247,8 +1247,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showVolumePanel() {
-        updateVolumeIcon()
         binding.volumeOverlay.visibility = View.VISIBLE
+        updateVolumeIcon()
         binding.volumeOverlay.post {
             if (isFinishing || isDestroyed) return@post
             val card = binding.volumeCard
@@ -1259,13 +1259,15 @@ class MainActivity : AppCompatActivity() {
             )
             val overlayLoc = IntArray(2)
             val buttonLoc = IntArray(2)
+            val taskbarLoc = IntArray(2)
             binding.volumeOverlay.getLocationOnScreen(overlayLoc)
             binding.volumeButton.getLocationOnScreen(buttonLoc)
+            binding.taskbar.getLocationOnScreen(taskbarLoc)
 
             val buttonCenterX = buttonLoc[0] - overlayLoc[0] + binding.volumeButton.width / 2
             val left = (buttonCenterX - cardWidth / 2)
                 .coerceIn(dp(8), (binding.volumeOverlay.width - cardWidth - dp(8)).coerceAtLeast(dp(8)))
-            val top = (buttonLoc[1] - overlayLoc[1] - card.measuredHeight - dp(10)).coerceAtLeast(dp(8))
+            val top = (taskbarLoc[1] - overlayLoc[1] - card.measuredHeight - dp(8)).coerceAtLeast(dp(8))
 
             val lp = card.layoutParams as android.widget.FrameLayout.LayoutParams
             lp.gravity = android.view.Gravity.TOP or android.view.Gravity.START

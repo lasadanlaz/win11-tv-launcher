@@ -48,6 +48,7 @@ class VerticalVolumeBar @JvmOverloads constructor(
 
     init {
         isFocusable = true
+        isFocusableInTouchMode = true
         isClickable = true
         contentDescription = "Volume"
     }

@@ -17,3 +17,10 @@ screen*.png
 markup_big.png
 markup_clock.png
 ref_clock.png
+
+# local backups / signing
+launcher_data_backup.tgz
+ci-artifact/
+*.jks
+*.keystore
+signing.properties

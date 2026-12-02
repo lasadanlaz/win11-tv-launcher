@@ -387,16 +387,16 @@
 
         <LinearLayout
             android:id="@+id/volumeCard"
-            android:layout_width="96dp"
+            android:layout_width="72dp"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_panel"
             android:elevation="16dp"
             android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:paddingStart="12dp"
-            android:paddingTop="14dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="12dp"
+            android:paddingStart="8dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="8dp"
             android:clickable="true"
             android:focusable="false">
 
@@ -406,7 +406,7 @@
                 android:layout_height="wrap_content"
                 android:text="50%"
                 android:textColor="@color/win_text"
-                android:textSize="20sp"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -414,23 +414,23 @@
                 android:layout_height="wrap_content"
                 android:text="@string/volume"
                 android:textColor="@color/win_text_dim"
-                android:textSize="11sp" />
+                android:textSize="9sp" />
 
             <com.win11tv.launcher.VerticalVolumeBar
                 android:id="@+id/volumeBar"
-                android:layout_width="56dp"
-                android:layout_height="200dp"
-                android:layout_marginTop="10dp" />
+                android:layout_width="40dp"
+                android:layout_height="140dp"
+                android:layout_marginTop="6dp" />
 
             <ImageButton
                 android:id="@+id/volumeMuteButton"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginTop="10dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_marginTop="6dp"
                 android:background="@drawable/bg_taskbar_circle"
                 android:clipToOutline="true"
                 android:contentDescription="@string/volume"
-                android:padding="9dp"
+                android:padding="7dp"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_volume"
                 android:tint="@color/win_text"

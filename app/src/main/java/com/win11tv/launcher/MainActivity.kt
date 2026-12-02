@@ -1252,7 +1252,7 @@ class MainActivity : AppCompatActivity() {
         binding.volumeOverlay.post {
             if (isFinishing || isDestroyed) return@post
             val card = binding.volumeCard
-            val cardWidth = dp(96)
+            val cardWidth = card.layoutParams.width.takeIf { it > 0 } ?: dp(72)
             card.measure(
                 View.MeasureSpec.makeMeasureSpec(cardWidth, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)

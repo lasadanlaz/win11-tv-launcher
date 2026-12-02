@@ -3,16 +3,29 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val fixedKeystorePath: String? = System.getenv("KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "com.win11tv.launcher"
     compileSdk = 34
+
+    signingConfigs {
+        if (fixedKeystorePath != null) {
+            create("fixed") {
+                storeFile = file(fixedKeystorePath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
 
     defaultConfig {
         applicationId = "com.win11tv.launcher"
         minSdk = 21
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.1.1"
     }
 
     buildTypes {
@@ -25,6 +38,9 @@ android {
         }
         debug {
             isDebuggable = true
+            if (fixedKeystorePath != null) {
+                signingConfig = signingConfigs.getByName("fixed")
+            }
         }
     }
 

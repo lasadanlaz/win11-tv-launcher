@@ -33,3 +33,15 @@ APK output: `app/build/outputs/apk/debug/`
 3. Pilih workflow **Build Android APK**.
 4. Jalankan lewat **Run workflow** (atau otomatis saat push ke `main/master`).
 5. Unduh artifact `win11-tv-launcher-debug`.
+
+## Signing tetap (update tanpa hapus data)
+
+Workflow build memakai keystore tetap dari GitHub Secrets:
+
+- `KEYSTORE_BASE64` - isi keystore (.jks) yang di-encode base64
+- `KEYSTORE_PASSWORD` - password keystore
+- `KEY_ALIAS` - alias key
+- `KEY_PASSWORD` - password key
+
+Selama keystore sama dipakai, APK versi baru bisa dipasang dengan
+`adb install -r` tanpa uninstall dan tanpa kehilangan data launcher.

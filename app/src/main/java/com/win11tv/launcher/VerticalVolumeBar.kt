@@ -32,9 +32,9 @@ class VerticalVolumeBar @JvmOverloads constructor(
     var onMuteToggle: (() -> Unit)? = null
 
     private val density = resources.displayMetrics.density
-    private val trackWidth = 10f * density
-    private val thumbRadius = 12f * density
-    private val padV = thumbRadius + 6f * density
+    private val trackWidth = 8f * density
+    private val thumbRadius = 9f * density
+    private val padV = thumbRadius + 5f * density
     private val rect = RectF()
 
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33FFFFFF }
@@ -74,7 +74,7 @@ class VerticalVolumeBar @JvmOverloads constructor(
         canvas.drawCircle(cx, fy, thumbRadius, thumbPaint)
 
         if (isFocused) {
-            val pad = 4f * density
+            val pad = 3f * density
             rect.set(cx - r - pad, top - pad, cx + r + pad, bottom + pad)
             canvas.drawRoundRect(rect, r + pad, r + pad, focusPaint)
         }

@@ -124,8 +124,15 @@ class MainActivity : AppCompatActivity() {
         binding.trayButton.onFocusChangeListener = focusScale(1.1f)
         binding.wifiButton.setOnClickListener { showWifiStatus() }
         binding.wifiButton.onFocusChangeListener = focusScale(1.1f)
-        binding.volumeButton.setOnClickListener { toggleMute() }
+        binding.volumeButton.setOnClickListener { toggleVolumePanel() }
         binding.volumeButton.onFocusChangeListener = focusScale(1.1f)
+
+        binding.volumeOverlay.setOnClickListener { hideVolumePanel() }
+        binding.volumeCard.setOnClickListener { /* consume */ }
+        binding.volumeBar.onFractionChanged = { f -> setMusicVolumeFraction(f) }
+        binding.volumeBar.onMuteToggle = { toggleMute() }
+        binding.volumeMuteButton.setOnClickListener { toggleMute() }
+        binding.volumeMuteButton.onFocusChangeListener = focusScale(1.1f)
 
         taskbarAdapter = TaskbarAppAdapter(
             emptyList(),
@@ -325,6 +332,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showStartMenu() {
+        if (binding.volumeOverlay.visibility == View.VISIBLE) {
+            binding.volumeOverlay.visibility = View.GONE
+        }
         binding.startMenuOverlay.visibility = View.VISIBLE
         val overlayLoc = IntArray(2)
         val startLoc = IntArray(2)
@@ -1209,13 +1219,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    private fun toggleMute() {
-        val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
-        val muted = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+    private fun isMusicMuted(am: android.media.AudioManager): Boolean =
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
             am.isStreamMute(android.media.AudioManager.STREAM_MUSIC)
         } else {
             am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) == 0
         }
+
+    private fun toggleMute() {
+        val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
+        val muted = isMusicMuted(am)
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
             am.adjustStreamVolume(
                 android.media.AudioManager.STREAM_MUSIC,
@@ -1229,16 +1242,83 @@ class MainActivity : AppCompatActivity() {
         updateVolumeIcon()
     }
 
+    private fun toggleVolumePanel() {
+        if (binding.volumeOverlay.visibility == View.VISIBLE) hideVolumePanel() else showVolumePanel()
+    }
+
+    private fun showVolumePanel() {
+        updateVolumeIcon()
+        binding.volumeOverlay.visibility = View.VISIBLE
+        binding.volumeOverlay.post {
+            if (isFinishing || isDestroyed) return@post
+            val card = binding.volumeCard
+            val cardWidth = dp(96)
+            card.measure(
+                View.MeasureSpec.makeMeasureSpec(cardWidth, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            )
+            val overlayLoc = IntArray(2)
+            val buttonLoc = IntArray(2)
+            binding.volumeOverlay.getLocationOnScreen(overlayLoc)
+            binding.volumeButton.getLocationOnScreen(buttonLoc)
+
+            val buttonCenterX = buttonLoc[0] - overlayLoc[0] + binding.volumeButton.width / 2
+            val left = (buttonCenterX - cardWidth / 2)
+                .coerceIn(dp(8), (binding.volumeOverlay.width - cardWidth - dp(8)).coerceAtLeast(dp(8)))
+            val top = (buttonLoc[1] - overlayLoc[1] - card.measuredHeight - dp(10)).coerceAtLeast(dp(8))
+
+            val lp = card.layoutParams as android.widget.FrameLayout.LayoutParams
+            lp.gravity = android.view.Gravity.TOP or android.view.Gravity.START
+            lp.leftMargin = left
+            lp.topMargin = top
+            card.layoutParams = lp
+
+            card.alpha = 0f
+            card.translationY = dp(16).toFloat()
+            card.animate().alpha(1f).translationY(0f).setDuration(160).start()
+            binding.volumeBar.requestFocus()
+        }
+    }
+
+    private fun hideVolumePanel() {
+        if (binding.volumeOverlay.visibility != View.VISIBLE) return
+        binding.volumeCard.animate().alpha(0f).translationY(dp(12).toFloat()).setDuration(120)
+            .withEndAction {
+                binding.volumeOverlay.visibility = View.GONE
+                binding.volumeButton.requestFocus()
+            }.start()
+    }
+
+    private fun setMusicVolumeFraction(fraction: Float) {
+        val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
+        val max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val target = Math.round(fraction.coerceIn(0f, 1f) * max).coerceIn(0, max)
+        if (target > 0 && isMusicMuted(am)) {
+            am.adjustStreamVolume(
+                android.media.AudioManager.STREAM_MUSIC,
+                android.media.AudioManager.ADJUST_UNMUTE,
+                0
+            )
+        }
+        am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, target, 0)
+        updateVolumeIcon()
+    }
+
     private fun updateVolumeIcon() {
         val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
-        val muted = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-            am.isStreamMute(android.media.AudioManager.STREAM_MUSIC)
-        } else {
-            am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) == 0
-        }
+        val max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val current = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+        val muted = isMusicMuted(am)
         binding.volumeButton.setImageResource(
             if (muted) R.drawable.ic_volume_mute else R.drawable.ic_volume
         )
+        if (binding.volumeOverlay.visibility == View.VISIBLE) {
+            binding.volumeBar.fraction = if (muted) 0f else current.toFloat() / max
+            binding.volumePercent.text = "${current * 100 / max}%"
+            binding.volumeMuteButton.setImageResource(
+                if (muted) R.drawable.ic_volume_mute else R.drawable.ic_volume
+            )
+        }
     }
 
     private fun showPowerOptions() {
@@ -1554,6 +1634,10 @@ class MainActivity : AppCompatActivity() {
             hideWeather()
             return true
         }
+        if (keyCode == KeyEvent.KEYCODE_BACK && binding.volumeOverlay.visibility == View.VISIBLE) {
+            hideVolumePanel()
+            return true
+        }
         if (keyCode == KeyEvent.KEYCODE_BACK && binding.startMenuOverlay.visibility == View.VISIBLE) {
             hideStartMenu()
             return true
@@ -1576,6 +1660,10 @@ class MainActivity : AppCompatActivity() {
         }
         if (binding.weatherOverlay.visibility == View.VISIBLE) {
             hideWeather()
+            return
+        }
+        if (binding.volumeOverlay.visibility == View.VISIBLE) {
+            hideVolumePanel()
             return
         }
         if (binding.startMenuOverlay.visibility == View.VISIBLE) {

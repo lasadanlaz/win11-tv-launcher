@@ -33,9 +33,3 @@ jobs:
         with:
           name: win11-tv-launcher-debug
           path: app/build/outputs/apk/debug/*.apk
-
-      - name: Upload Settings dim overlay
-        uses: actions/upload-artifact@v4
-        with:
-          name: win11-tv-overlay-debug
-          path: overlay/build/outputs/apk/debug/*.apk

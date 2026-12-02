@@ -393,7 +393,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateClock() {
         val now = Date()
-        binding.clockTime.text = SimpleDateFormat("h:mm a", Locale.getDefault()).format(now)
+        binding.clockTime.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
         binding.clockDate.text = SimpleDateFormat("dd/MM/yy", Locale.getDefault()).format(now)
     }
 
@@ -975,7 +975,7 @@ class MainActivity : AppCompatActivity() {
         val windDeg = cur.optInt("wind_direction_10m", 0)
 
         val inFmt = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm", java.util.Locale.US)
-        val hourFmt = java.text.SimpleDateFormat("HH.mm", java.util.Locale("id", "ID"))
+        val hourFmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale("id", "ID"))
         val timeStr = cur.optString("time")
         val updated = runCatching { hourFmt.format(inFmt.parse(timeStr)!!) + " WIB" }.getOrDefault(timeStr)
 
@@ -1066,8 +1066,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         val localFmtIn = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
-        val localFmtOut = java.text.SimpleDateFormat("EEE, dd MMM HH.mm", java.util.Locale("id", "ID"))
-        val hourFmt = java.text.SimpleDateFormat("HH.mm", java.util.Locale("id", "ID"))
+        val localFmtOut = java.text.SimpleDateFormat("EEE, dd MMM HH:mm", java.util.Locale("id", "ID"))
+        val hourFmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale("id", "ID"))
         val curLocal = cur.optString("local_datetime", "")
         val updated = runCatching { localFmtOut.format(localFmtIn.parse(curLocal.replace('T', ' '))!!) + " WIB" }.getOrDefault(curLocal)
 

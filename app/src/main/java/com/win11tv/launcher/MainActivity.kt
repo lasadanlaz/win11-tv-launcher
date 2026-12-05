@@ -710,7 +710,22 @@ class MainActivity : AppCompatActivity() {
                 .firstOrNull { it.startsWith("Hardware", ignoreCase = true) }
                 ?.substringAfter(":")?.trim()?.takeIf { it.isNotBlank() }
         }.getOrNull()
-        val parts = (props + listOfNotNull(cpuHardware)).distinct()
+        // Dedupe tanpa peduli huruf besar/kecil, dan kalau bentrok pilih
+        // penulisan yang lebih rapi ("Amlogic" menang atas "amlogic").
+        val merged = LinkedHashMap<String, String>()
+        for (part in props + listOfNotNull(cpuHardware)) {
+            val key = part.lowercase()
+            val existing = merged[key]
+            if (existing == null) {
+                merged[key] = part
+            } else {
+                val nicer = if (part.any { it.isUpperCase() } && existing.none { it.isUpperCase() }) part else existing
+                merged[key] = nicer
+            }
+        }
+        // Buang nilai yang isinya sama dengan nama pabrikan agar tidak mubazir.
+        val maker = android.os.Build.MANUFACTURER.lowercase()
+        val parts = merged.values.filter { it.lowercase() != maker || merged.size == 1 }
         return parts.joinToString(" / ").ifBlank { android.os.Build.HARDWARE }
     }
 

@@ -24,3 +24,5 @@ ci-artifact/
 *.jks
 *.keystore
 signing.properties
+markup_*.png
+markup_*.jpg

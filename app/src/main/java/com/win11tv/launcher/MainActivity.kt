@@ -561,19 +561,65 @@ class MainActivity : AppCompatActivity() {
 
         refreshUserMenu()
 
-        dialog.findViewById<android.widget.TextView>(R.id.infoDeviceType).text = "Tipe perangkat: Android TV"
-        dialog.findViewById<android.widget.TextView>(R.id.infoAndroid).text =
-            "Android: ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})"
-        dialog.findViewById<android.widget.TextView>(R.id.infoArch).text =
-            "Arsitektur: ${android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "Unknown"}"
-        dialog.findViewById<android.widget.TextView>(R.id.infoChipset).text =
-            "Chipset: ${getChipsetName()}"
-        dialog.findViewById<android.widget.TextView>(R.id.infoWifiModel).text =
-            "Model WiFi: ${android.os.Build.MODEL}"
-        dialog.findViewById<android.widget.TextView>(R.id.infoWifiName).text =
-            "WiFi: ${getWifiName()}"
-        dialog.findViewById<android.widget.TextView>(R.id.infoIp).text =
-            "IP: ${getLocalIp()}"
+        fun info(id: Int, value: String) {
+            dialog.findViewById<android.widget.TextView>(id).text = value
+        }
+
+        // Nilai dari Build.* murah, tampilkan langsung supaya panel tidak kosong.
+        info(R.id.infoModel, android.os.Build.MODEL.ifBlank { "-" })
+        info(R.id.infoManufacturer, android.os.Build.MANUFACTURER.ifBlank { "-" })
+        info(
+            R.id.infoArch,
+            android.os.Build.SUPPORTED_ABIS.joinToString(", ").ifBlank { "-" }
+        )
+        info(
+            R.id.infoAndroid,
+            "Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})"
+        )
+        info(R.id.infoBuild, android.os.Build.DISPLAY.ifBlank { android.os.Build.ID })
+        info(
+            R.id.infoBuildDetail,
+            listOf(android.os.Build.ID, android.os.Build.TYPE, android.os.Build.TAGS)
+                .filter { it.isNotBlank() }
+                .joinToString(" / ")
+        )
+        info(R.id.infoBuildDate, formatBuildDate())
+        info(
+            R.id.infoSecurityPatch,
+            android.os.Build.VERSION.SECURITY_PATCH.ifBlank { "-" }
+        )
+        info(R.id.infoPackage, packageName)
+        info(R.id.infoSerial, "-")
+        info(R.id.infoChipset, "-")
+        info(R.id.infoWifiName, "-")
+        info(R.id.infoIp, "-")
+
+        val pi = runCatching {
+            packageManager.getPackageInfo(packageName, 0)
+        }.getOrNull()
+        val vName = pi?.versionName ?: "-"
+        val vCode = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            pi?.longVersionCode ?: 0L
+        } else {
+            @Suppress("DEPRECATION") (pi?.versionCode ?: 0).toLong()
+        }
+        info(R.id.infoLauncherVersion, "$vName (build $vCode)")
+
+        // Serial, chipset, WiFi dan IP bisa menembak shell/getprop, jadi
+        // dikerjakan di background agar dialog tidak nge-freeze saat dibuka.
+        Thread {
+            val serial = getSerialNumber()
+            val chipset = getChipsetName()
+            val wifi = getWifiName()
+            val ip = getLocalIp()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                info(R.id.infoSerial, serial)
+                info(R.id.infoChipset, chipset)
+                info(R.id.infoWifiName, wifi)
+                info(R.id.infoIp, ip)
+            }
+        }.start()
 
         nameView.setOnClickListener { showEditUserNameDialog { refreshUserMenu() } }
         avatar.setOnClickListener {
@@ -631,6 +677,29 @@ class MainActivity : AppCompatActivity() {
         }.onFailure {
             Toast.makeText(this, "Gagal memuat foto", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    /**
+     * Nomor seri perangkat. Build.getSerial() butuh izin READ_PHONE_STATE dan
+     * sering kosong di TV box, jadi dicoba berlapis sampai ke SystemProperties.
+     */
+    private fun getSerialNumber(): String {
+        val fromBuild = runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 26) android.os.Build.getSerial()
+            else @Suppress("DEPRECATION") android.os.Build.SERIAL
+        }.getOrNull()
+        val candidates = listOf(
+            fromBuild,
+            getSystemProp("ro.serialno"),
+            getSystemProp("ro.boot.serialno")
+        )
+        return candidates.firstOrNull { !it.isNullOrBlank() && it != "unknown" } ?: "-"
+    }
+
+    private fun formatBuildDate(): String {
+        if (android.os.Build.TIME <= 0L) return android.os.Build.DATE.ifBlank { "-" }
+        val fmt = java.text.SimpleDateFormat("d MMM yyyy, HH:mm", java.util.Locale("id", "ID"))
+        return "${fmt.format(java.util.Date(android.os.Build.TIME))} UTC"
     }
 
     private fun getChipsetName(): String {

@@ -31,8 +31,8 @@ class LauncherPrefs(context: Context) {
         prefs.edit().apply { if (path == null) remove("user_icon_path") else putString("user_icon_path", path) }.apply()
     }
 
-    fun isSystemWallpaperApplied(): Boolean = prefs.getBoolean("sys_wallpaper_v2", false)
-    fun setSystemWallpaperApplied(value: Boolean) { prefs.edit().putBoolean("sys_wallpaper_v2", value).apply() }
+    fun isSystemWallpaperApplied(): Boolean = prefs.getBoolean("sys_wallpaper_v3", false)
+    fun setSystemWallpaperApplied(value: Boolean) { prefs.edit().putBoolean("sys_wallpaper_v3", value).apply() }
 
     fun isPinned(key: String) = getPinned().contains(key)
     fun isHidden(key: String) = getHidden().contains(key)

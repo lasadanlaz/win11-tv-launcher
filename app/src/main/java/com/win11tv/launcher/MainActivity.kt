@@ -93,8 +93,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Decode wallpaper desktop sesuai ukuran layar dan format RGB_565
-     * (2 byte/px, bukan 4) supaya hemat ~50% memori bitmap.
+     * Decode wallpaper desktop.
+     *
+     * Sengaja ARGB_8888, bukan RGB_565: gradasi halus pada wallpaper ini punya
+     * ribuan warna unik, dan RGB_565 hanya menyisakan 32 level per kanal
+     * sehingga muncul banding ("gradasi minyak"). Bitmap sumber hanya
+     * 1280x800, jadi ARGB_8888 = 4 MB (bukan 8.3 MB), cukup murah untuk
+     * kualitas yang benar.
      */
     private fun decodeDesktopWallpaper(): android.graphics.Bitmap? {
         val dm = resources.displayMetrics
@@ -114,7 +119,7 @@ class MainActivity : AppCompatActivity() {
 
         val decodeOpts = android.graphics.BitmapFactory.Options().apply {
             inSampleSize = sample
-            inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+            inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
             inScaled = false
         }
         val decoded = android.graphics.BitmapFactory.decodeResource(resources, R.drawable.win11_dark_grey, decodeOpts)
@@ -500,7 +505,9 @@ class MainActivity : AppCompatActivity() {
         }
         val opts = android.graphics.BitmapFactory.Options().apply {
             inSampleSize = sample
-            inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+            // ARGB_8888: foto profil di view bulat, RGB_565 bikin gradasi kulit
+            // dan bayangan terlihat pita. Bitmap-nya kecil (maks 256 px => 256 KB).
+            inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
         }
         val bmp = runCatching { android.graphics.BitmapFactory.decodeFile(path, opts) }.getOrNull() ?: return null
         cachedAvatarPath = Triple(path, stamp, bmp)
@@ -1592,10 +1599,11 @@ class MainActivity : AppCompatActivity() {
                 val dm = resources.displayMetrics
                 val screenW = dm.widthPixels.coerceAtLeast(1)
                 val screenH = dm.heightPixels.coerceAtLeast(1)
-                // Bitmap seukuran layar dengan RGB_565: 1920x1080 ARGB_8888 = 8.3 MB,
-                // RGB_565 hanya 4.1 MB, dan sebelumnya 1920x1920 ARGB = 14.7 MB.
+                // ARGB_8888 supaya gradasi wallpaper tidak banding. Bitmap ini
+                // hanya sementara: dibuat, di-set ke WallpaperManager, lalu
+                // di-recycle, jadi tidak menambah RAM tetap proses ini.
                 val out = android.graphics.Bitmap.createBitmap(
-                    screenW, screenH, android.graphics.Bitmap.Config.RGB_565
+                    screenW, screenH, android.graphics.Bitmap.Config.ARGB_8888
                 )
                 val canvas = android.graphics.Canvas(out)
                 canvas.drawColor(android.graphics.Color.BLACK)
@@ -1603,7 +1611,7 @@ class MainActivity : AppCompatActivity() {
                     resources,
                     R.drawable.win11_dark_grey,
                     android.graphics.BitmapFactory.Options().apply {
-                        inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+                        inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
                     }
                 ) ?: return@runCatching false
                 val dst = android.graphics.Rect(0, 0, screenW, screenH)

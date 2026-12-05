@@ -28,7 +28,9 @@ class RecommendedAdapter(
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val item = items[position]
-        holder.icon.setImageDrawable(item.icon)
+        val density = holder.icon.resources.displayMetrics.density
+        val sizePx = (48 * density).toInt()
+        holder.icon.setImageDrawable(CircularIconFactory.get(holder.icon.context, item, sizePx))
         holder.label.text = item.label
         holder.sub.text = "Recently added"
         holder.root.setOnClickListener { onClick(item) }

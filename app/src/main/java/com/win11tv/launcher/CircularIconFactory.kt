@@ -13,7 +13,16 @@ import android.graphics.drawable.Drawable
 import android.util.LruCache
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
+/**
+ * Membuat icon bulat untuk tile/taskbar.
+ *
+ * Optimasi memori:
+ *  - Icon sumber dimuat on-demand dari PackageManager (tidak disimpan di [AppItem]).
+ *  - Satu bitmap per app (ukuran kanonik), bukan satu per ukuran view.
+ *  - Cache dibatasi 3 MB dan bisa dipangkas saat sistem kekurangan memori.
+ */
 object CircularIconFactory {
 
     private class ColorAcc {
@@ -23,17 +32,31 @@ object CircularIconFactory {
         var n: Long = 0
     }
 
-    private val maxCacheKb = ((Runtime.getRuntime().maxMemory() / 1024L).toInt() / 16).coerceIn(2 * 1024, 4 * 1024)
-    private val cache = object : LruCache<String, BitmapDrawable>(maxCacheKb) {
+    private const val MAX_CACHE_KB = 3 * 1024
+
+    private val cache = object : LruCache<String, BitmapDrawable>(MAX_CACHE_KB) {
         override fun sizeOf(key: String, value: BitmapDrawable): Int {
             return (value.bitmap?.byteCount ?: 0) / 1024
         }
     }
 
+    /** Ukuran render tunggal (px) untuk semua pemakaian icon. */
+    private fun canonicalSize(context: Context): Int {
+        val density = context.resources.displayMetrics.density
+        return (48f * density).roundToInt().coerceIn(48, 160)
+    }
+
     fun get(context: Context, app: AppItem, sizePx: Int): Drawable {
-        val key = "${app.packageName}/${app.activityName}/$sizePx"
+        val key = "${app.packageName}/${app.activityName}/${app.iconOverrideRes}"
         synchronized(cache) { cache.get(key) }?.let { return it }
-        val bitmap = render(app.icon, sizePx)
+
+        val fallback = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_apps)
+        val source = AppRepository.loadIcon(context, app) ?: fallback
+        val canonical = canonicalSize(context).coerceAtLeast(sizePx.coerceAtMost(160))
+        val bitmap = if (source != null) render(source, canonical) else null
+        if (bitmap == null) {
+            return fallback ?: BitmapDrawable(context.resources, Bitmap.createBitmap(1, 1, Bitmap.Config.ALPHA_8))
+        }
         val drawable = BitmapDrawable(context.resources, bitmap)
         synchronized(cache) { cache.put(key, drawable) }
         return drawable
@@ -47,7 +70,7 @@ object CircularIconFactory {
         synchronized(cache) { cache.evictAll() }
     }
 
-    private fun render(source: Drawable, size: Int): Bitmap {
+    private fun render(source: Drawable, size: Int): Bitmap? {
         val srcSize = (size * 2).coerceAtLeast(64)
         val src = Bitmap.createBitmap(srcSize, srcSize, Bitmap.Config.ARGB_8888)
         val srcCanvas = Canvas(src)
@@ -83,6 +106,7 @@ object CircularIconFactory {
                 acc.n += 1L
             }
         }
+        // Pixels no longer needed; let GC reclaim before allocating the output.
         if (maxX < 0) {
             minX = 0
             minY = 0

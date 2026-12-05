@@ -80,8 +80,8 @@ class AllAppsActivity : AppCompatActivity() {
             "red" -> R.drawable.ic_tile_red
             else -> return app
         }
-        val drawable = ContextCompat.getDrawable(this, resId) ?: return app
-        return app.copy(icon = drawable)
+        if (app.iconOverrideRes == resId) return app
+        return app.copy(iconOverrideRes = resId)
     }
 
     private fun showAppOptions(app: AppItem) {

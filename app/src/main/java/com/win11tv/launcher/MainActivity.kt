@@ -26,6 +26,7 @@ class MainActivity : AppCompatActivity() {
     private var movingFromTaskbar: Boolean = false
     private var adjustingTaskbar = false
     @Volatile private var cachedAllApps: List<AppItem>? = null
+    private var cachedAvatarPath: Triple<String, Long, android.graphics.Bitmap>? = null
     private var loadAppsGeneration: Int = 0
     private var lastAppsLoadMs: Long = 0L
     private var userMenuDialog: android.app.Dialog? = null
@@ -75,7 +76,7 @@ class MainActivity : AppCompatActivity() {
         applyTaskbarPosition()
         ensureSystemWallpaper()
         Thread {
-            val bmp = runCatching { android.graphics.BitmapFactory.decodeResource(resources, R.drawable.win11_dark_grey) }.getOrNull()
+            val bmp = runCatching { decodeDesktopWallpaper() }.getOrNull()
             val bg = if (bmp != null) {
                 val bd = android.graphics.drawable.BitmapDrawable(resources, bmp).apply {
                     gravity = android.view.Gravity.FILL
@@ -89,6 +90,46 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }.start()
+    }
+
+    /**
+     * Decode wallpaper desktop sesuai ukuran layar dan format RGB_565
+     * (2 byte/px, bukan 4) supaya hemat ~50% memori bitmap.
+     */
+    private fun decodeDesktopWallpaper(): android.graphics.Bitmap? {
+        val dm = resources.displayMetrics
+        val targetW = dm.widthPixels.coerceAtLeast(1)
+        val targetH = dm.heightPixels.coerceAtLeast(1)
+        val opts = android.graphics.BitmapFactory.Options().apply {
+            inJustDecodeBounds = true
+        }
+        android.graphics.BitmapFactory.decodeResource(resources, R.drawable.win11_dark_grey, opts)
+
+        var sample = 1
+        val halfW = (opts.outWidth / 2).coerceAtLeast(1)
+        val halfH = (opts.outHeight / 2).coerceAtLeast(1)
+        while (halfW / sample >= targetW && halfH / sample >= targetH) {
+            sample *= 2
+        }
+
+        val decodeOpts = android.graphics.BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+            inScaled = false
+        }
+        val decoded = android.graphics.BitmapFactory.decodeResource(resources, R.drawable.win11_dark_grey, decodeOpts)
+            ?: return null
+        // Jangan pernah upscale: bitmap asli sudah cukup tajam dan upscale hanya
+        // menambah byte yang harus disimpan. FILL gravity yang menyesuaikan layar.
+        if (decoded.width <= targetW * 2 && decoded.height <= targetH * 2) return decoded
+
+        return runCatching {
+            val w = targetW.coerceAtMost(decoded.width)
+            val h = (w.toFloat() * decoded.height / decoded.width).toInt().coerceAtLeast(1)
+            val scaled = android.graphics.Bitmap.createScaledBitmap(decoded, w, h, true)
+            if (scaled !== decoded) decoded.recycle()
+            scaled
+        }.getOrElse { decoded }
     }
 
     override fun onResume() {
@@ -229,8 +270,8 @@ class MainActivity : AppCompatActivity() {
             "red" -> R.drawable.ic_tile_red
             else -> return app
         }
-        val drawable = androidx.core.content.ContextCompat.getDrawable(this, resId) ?: return app
-        return app.copy(icon = drawable)
+        if (app.iconOverrideRes == resId) return app
+        return app.copy(iconOverrideRes = resId)
     }
 
     private fun showAppOptions(app: AppItem) {
@@ -425,7 +466,7 @@ class MainActivity : AppCompatActivity() {
         binding.userNameText.text = prefs.getUserName()
         val path = prefs.getUserIconPath()
         if (path != null && java.io.File(path).exists()) {
-            val bmp = android.graphics.BitmapFactory.decodeFile(path)
+            val bmp = decodeAvatar(path)
             if (bmp != null) {
                 binding.userAvatar.setImageBitmap(bmp)
                 binding.userAvatar.imageTintList = null
@@ -435,6 +476,35 @@ class MainActivity : AppCompatActivity() {
         } else {
             setDefaultUserAvatar()
         }
+    }
+
+    /**
+     * Decode foto profil dengan sample size sesuai ukuran view (maks 168 px).
+     * Sebelumnya file 512x512 didecode penuh (1 MB) untuk view 28-64dp.
+     * Hasil decode di-cache agar onResume tidak decode ulang.
+     */
+    private fun decodeAvatar(path: String): android.graphics.Bitmap? {
+        val f = java.io.File(path)
+        val stamp = f.lastModified() * 31 + f.length()
+        cachedAvatarPath?.let { (p, s, bmp) ->
+            if (p == path && s == stamp && !bmp.isRecycled) return bmp
+        }
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+        val targetPx = (112f * resources.displayMetrics.density).toInt().coerceIn(96, 256)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= targetPx && bounds.outHeight / (sample * 2) >= targetPx) {
+            sample *= 2
+        }
+        val opts = android.graphics.BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+        }
+        val bmp = runCatching { android.graphics.BitmapFactory.decodeFile(path, opts) }.getOrNull() ?: return null
+        cachedAvatarPath = Triple(path, stamp, bmp)
+        return bmp
     }
 
     private fun setDefaultUserAvatar() {
@@ -464,11 +534,10 @@ class MainActivity : AppCompatActivity() {
             nameView.text = prefs.getUserName()
             val path = prefs.getUserIconPath()
             if (path != null && java.io.File(path).exists()) {
-                val bmp = android.graphics.BitmapFactory.decodeFile(path)
-                if (bmp != null) {
+                decodeAvatar(path)?.let { bmp ->
                     avatar.setImageBitmap(bmp)
                     avatar.imageTintList = null
-                } else {
+                } ?: run {
                     avatar.setImageResource(R.drawable.ic_user)
                     avatar.imageTintList = android.content.res.ColorStateList.valueOf(
                         androidx.core.content.ContextCompat.getColor(this, R.color.win_text)
@@ -541,11 +610,12 @@ class MainActivity : AppCompatActivity() {
                 java.io.FileOutputStream(dest).use { out -> input.copyTo(out) }
             }
             prefs.setUserIconPath(dest.absolutePath)
+            cachedAvatarPath = null
             updateUserProfileUi()
             val dialog = userMenuDialog
             if (dialog != null && dialog.isShowing) {
                 val avatar = dialog.findViewById<com.google.android.material.imageview.ShapeableImageView>(R.id.userMenuAvatar)
-                val bmp = android.graphics.BitmapFactory.decodeFile(dest.absolutePath)
+                val bmp = decodeAvatar(dest.absolutePath)
                 if (bmp != null) {
                     avatar.setImageBitmap(bmp)
                     avatar.imageTintList = null
@@ -775,18 +845,18 @@ class MainActivity : AppCompatActivity() {
                     runCatching {
                         val ai = packageManager.getApplicationInfo(pkg, 0)
                         val appLabel = packageManager.getApplicationLabel(ai).toString()
-                        val appIcon = packageManager.getApplicationIcon(ai)
                         val act = packageManager.getLaunchIntentForPackage(pkg)?.component?.className ?: pkg
                         label.text = appLabel
-                        icon.setImageDrawable(CircularIconFactory.get(this@MainActivity, AppItem(appLabel, pkg, act, appIcon), iconSize))
+                        icon.setImageDrawable(
+                            CircularIconFactory.get(
+                                this@MainActivity,
+                                AppItem(label = appLabel, packageName = pkg, activityName = act),
+                                iconSize
+                            )
+                        )
                     }.onFailure {
                         label.text = pkg
-                        val fallback = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.ic_apps)
-                        if (fallback != null) {
-                            icon.setImageDrawable(CircularIconFactory.get(this@MainActivity, AppItem(pkg, pkg, pkg, fallback), iconSize))
-                        } else {
-                            icon.setImageResource(R.drawable.ic_apps)
-                        }
+                        icon.setImageResource(R.drawable.ic_apps)
                     }
                     val removeAction = {
                         removeRecentApp(pkg)
@@ -1520,17 +1590,23 @@ class MainActivity : AppCompatActivity() {
         Thread {
             val ok = runCatching {
                 val dm = resources.displayMetrics
-                val screenW = dm.widthPixels
-                val screenH = dm.heightPixels
-                val side = maxOf(screenW, screenH)
-                val out = android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888)
+                val screenW = dm.widthPixels.coerceAtLeast(1)
+                val screenH = dm.heightPixels.coerceAtLeast(1)
+                // Bitmap seukuran layar dengan RGB_565: 1920x1080 ARGB_8888 = 8.3 MB,
+                // RGB_565 hanya 4.1 MB, dan sebelumnya 1920x1920 ARGB = 14.7 MB.
+                val out = android.graphics.Bitmap.createBitmap(
+                    screenW, screenH, android.graphics.Bitmap.Config.RGB_565
+                )
                 val canvas = android.graphics.Canvas(out)
                 canvas.drawColor(android.graphics.Color.BLACK)
-                val src = android.graphics.BitmapFactory.decodeResource(resources, R.drawable.win11_dark_grey)
-                    ?: return@runCatching false
-                val left = (side - screenW) / 2
-                val top = (side - screenH) / 2
-                val dst = android.graphics.Rect(left, top, left + screenW, top + screenH)
+                val src = android.graphics.BitmapFactory.decodeResource(
+                    resources,
+                    R.drawable.win11_dark_grey,
+                    android.graphics.BitmapFactory.Options().apply {
+                        inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+                    }
+                ) ?: return@runCatching false
+                val dst = android.graphics.Rect(0, 0, screenW, screenH)
                 canvas.drawBitmap(
                     src, null, dst,
                     android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
@@ -1543,6 +1619,7 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     wm.setBitmap(out)
                 }
+                out.recycle()
                 true
             }.getOrElse { false }
             prefs.setSystemWallpaperApplied(ok)

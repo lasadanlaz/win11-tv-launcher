@@ -26,7 +26,6 @@ object AppRepository {
                     label = label.ifEmpty { ri.activityInfo.packageName },
                     packageName = ri.activityInfo.packageName,
                     activityName = ri.activityInfo.name,
-                    icon = ri.loadIcon(pm),
                     isTvApp = tvOnly
                 )
             }
@@ -49,6 +48,19 @@ object AppRepository {
         }
 
         return byPackage.values.sortedBy { it.label.lowercase() }
+    }
+
+    /** Memuat icon app sesuai permintaan (dipakai oleh [CircularIconFactory]). */
+    fun loadIcon(context: Context, app: AppItem): android.graphics.drawable.Drawable? {
+        if (app.iconOverrideRes != 0) {
+            androidx.core.content.ContextCompat.getDrawable(context, app.iconOverrideRes)?.let { return it }
+        }
+        return runCatching {
+            val pm = context.packageManager
+            pm.getActivityIcon(android.content.ComponentName(app.packageName, app.activityName))
+        }.recoverCatching {
+            context.packageManager.getApplicationIcon(app.packageName)
+        }.getOrNull()
     }
 
     fun launch(context: Context, app: AppItem) {

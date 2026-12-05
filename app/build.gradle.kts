@@ -59,6 +59,15 @@ android {
     buildFeatures {
         viewBinding = true
     }
+
+    // Dex disimpan tanpa kompresi di dalam APK agar ART bisa memetakan
+    // (mmap) langsung dari file. Kalau dikompres, ART mengekstrak dex ke
+    // memori dan itu memakan ~10 MB RAM private.
+    packaging {
+        dex {
+            useLegacyPackaging = false
+        }
+    }
 }
 
 dependencies {

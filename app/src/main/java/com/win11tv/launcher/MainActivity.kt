@@ -697,7 +697,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun formatBuildDate(): String {
-        if (android.os.Build.TIME <= 0L) return android.os.Build.DATE.ifBlank { "-" }
+        if (android.os.Build.TIME <= 0L) return "-"
         val fmt = java.text.SimpleDateFormat("d MMM yyyy, HH:mm", java.util.Locale("id", "ID"))
         return "${fmt.format(java.util.Date(android.os.Build.TIME))} UTC"
     }

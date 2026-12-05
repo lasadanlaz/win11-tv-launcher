@@ -699,6 +699,9 @@ class MainActivity : AppCompatActivity() {
     private fun formatBuildDate(): String {
         if (android.os.Build.TIME <= 0L) return "-"
         val fmt = java.text.SimpleDateFormat("d MMM yyyy, HH:mm", java.util.Locale("id", "ID"))
+        // Build.TIME selalu epoch UTC. Tanpa timezone eksplisit, SimpleDateFormat
+        // memakai zona perangkat (mis. WIB/UTC+7) sehingga jamnya meleset.
+        fmt.timeZone = java.util.TimeZone.getTimeZone("UTC")
         return "${fmt.format(java.util.Date(android.os.Build.TIME))} UTC"
     }
 
